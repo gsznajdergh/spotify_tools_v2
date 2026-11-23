@@ -1,0 +1,44 @@
+# F02 · Playlisty i licznik niedostępnych
+**Status:** do zrobienia · **Priorytet:** MVP-1 · **Złożoność:** wysoka → poziom Wysoki — pierwszy odczyt z API w pełnej skali: stronicowanie, limity zapytań, wykrywanie dostępności i wiele przypadków brzegowych
+**Zależy od:** F01 · **Źródło:** brief (Ekran 1), prototyp E1, A2, A6, A8, R1, R4
+
+## Do przeczytania
+AGENTS.md · docs/specyfikacja.md: sekcja 5 (E1), sekcja 6 (Playlista, Pozycja, Utwór, Licznik), sekcja 8 (decyzje Fazy A nr 2 i 5), sekcja 12 (R1, R4) · design.md: sekcja 6 (Karta, Skeleton), sekcja 13 (Przycisk z licznikiem, Postęp wczytywania, Komunikat w treści, Ścieżka nawigacji) · prototyp: #playlisty · docs/plan.md: część F02
+
+## Cel
+Po zalogowaniu użytkownik widzi wszystkie swoje playlisty i jedną liczbę: ile niedostępnych utworów jest na playlistach, które może poprawić.
+
+## Zachowanie
+1. Po zalogowaniu aplikacja wczytuje wszystkie playlisty użytkownika (własne, współtworzone, obserwowane) i utwory playlist, które może edytować, ze wskaźnikiem postępu „Sprawdzono 12 z 40 playlist” (A6).
+2. Potem E1: ścieżka nawigacji „Playlisty”, siatka kafelków (nazwa, liczba utworów) i przycisk „Utwory niedostępne” z licznikiem.
+3. Cudze playlisty obserwowane są na E1 bez liczby utworów, z dopiskiem z A2 (kryterium w F03-KA2).
+4. Przycisk „Odśwież” na E1 wczytuje wszystko ponownie (A6).
+5. Sposób wykrywania niedostępności ustala Faza A (R1); karta nie zgaduje go na własną rękę.
+
+## Dane
+Czyta Playlistę (identyfikator, nazwa, liczba utworów, możliwa edycja, wersja, rodzaj), Pozycję na playliście i Utwór (dostępny). Licznik = liczba Pozycji z utworem niedostępnym na playlistach z „możliwa edycja = tak”, bez plików lokalnych i odcinków podcastów (A2, A8); wyliczany, nie zapisywany. Aplikacja czyta tylko dane zalogowanego konta.
+
+## Kryteria akceptacji
+- F02-KA1 [test]: Gdy konto ma dane startowe z F00, to licznik pokazuje 12 (11 pozycji jak w prototypie i powtórzony utwór na Podróżach; bez playlisty cudzej i bez pliku lokalnego). Po F09 licznik obejmuje też Polubione utwory i ten test oczekuje 14 (F09-KA1).
+- F02-KA2 [test]: Gdy playlista ma 501 utworów, to aplikacja wczytuje wszystkie 501 (stronicowanie), a niedostępny utwór na pozycji 501 jest liczony.
+- F02-KA3 [test]: Gdy konto nie ma playlist, to E1 pokazuje „Nie masz jeszcze playlist.” i licznik 0.
+- F02-KA4 [test]: Gdy Spotify odpowie „za dużo zapytań”, to aplikacja czeka wskazany czas i kontynuuje; po 3 nieudanych próbach dla tej samej playlisty pokazuje komunikat z przyciskiem „Spróbuj ponownie”, a playlisty już wczytane zostają.
+- F02-KA5 [ręcznie]: Gdy właściciel otworzy E1 na swoim koncie, to liczba playlist zgadza się z aplikacją Spotify.
+
+## Przypadki brzegowe i błędy
+- Brak połączenia: komunikat z sekcji 9 z „Spróbuj ponownie”; nic nie jest zapisywane.
+- Playlista bez utworów: kafelek „0 utworów”, nie podnosi licznika.
+- Pliki lokalne i odcinki podcastów: nie liczą się do licznika (A8).
+- „Odśwież” w trakcie wczytywania jest nieaktywny; drugie kliknięcie nie uruchamia drugiego wczytywania.
+- Długie nazwy playlist: skracane z wielokropkiem, pełna nazwa w podpowiedzi.
+
+## Ochrona danych
+Poziom P0. Nazwy playlist i utworów nie trafiają do logów ani komunikatów błędów. Testy na danych startowych z F00.
+
+## Poza zakresem tej karty
+Ekran playlisty i lista niedostępnych (F03), Polubione utwory (F09), automatyczne sprawdzanie i powiadomienia (Później).
+
+## Jak sprawdzić ręcznie
+1. W trybie atrapy zaloguj się jako Użytkownik A: licznik powinien pokazać 12, a w trakcie wczytywania widać postęp.
+2. Kliknij „Odśwież” i sprawdź, czy postęp pojawia się ponownie, a licznik się nie zmienia.
+3. Na swoim prawdziwym koncie porównaj liczbę playlist z aplikacją Spotify.

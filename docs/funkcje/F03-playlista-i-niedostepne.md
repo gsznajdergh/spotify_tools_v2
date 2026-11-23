@@ -1,0 +1,45 @@
+# F03 · Playlista i lista utworów niedostępnych
+**Status:** do zrobienia · **Priorytet:** MVP-1 · **Złożoność:** średnia → poziom Średni — dwa ekrany z danych wczytanych w F02, bez nowego połączenia i bez zapisu
+**Zależy od:** F02 · **Źródło:** brief (Ekrany 2–3), W1, W2, prototyp E2 i E3, A2, A7, A8, DEC-1, DEC-5
+
+## Do przeczytania
+AGENTS.md · docs/specyfikacja.md: sekcja 2 (W1, W2), sekcja 5 (E2, E3, główna ścieżka), sekcja 6 (Pozycja na playliście, Duplikaty), sekcja 9 · design.md: sekcja 6 (Wiersz utworu — utwór niedostępny), sekcja 13 (Ścieżka nawigacji) · prototyp: #playlista/0, #niedostepne · docs/plan.md: część F03
+
+## Cel
+Użytkownik widzi, gdzie dokładnie są niedostępne utwory — na konkretnej playliście albo na jednej liście ze wszystkich playlist — i z obu miejsc przechodzi do wyboru zamiennika (W1).
+
+## Zachowanie
+1. Kliknięcie kafelka na E1 otwiera E2: ścieżka „Playlisty › [nazwa]”, utwory w kolejności ze Spotify: numer, tytuł, wykonawca, album, rok.
+2. Niedostępne utwory według `design.md` (szary tekst, etykieta „Niedostępny”) z przyciskiem „Zamień” — tylko na playliście, którą można edytować (N5).
+3. Przycisk „Utwory niedostępne” na E1 otwiera E3: ścieżka „Playlisty › Utwory niedostępne”, wszystkie niedostępne pozycje z playlist do edycji: tytuł, wykonawca, playlista, numer pozycji, w kolejności playlist z E1 i numerów pozycji.
+4. „Zamień” na E2 oraz kliknięcie albo Enter na wierszu E3 otwierają E4 dla tej pozycji z informacją, z którego ekranu przyszedł użytkownik.
+
+## Dane
+Czyta Playlistę i Pozycje wczytane w F02; niczego nie zmienia. Każde wystąpienie niedostępnego utworu to osobny wiersz (A7).
+
+## Kryteria akceptacji
+- F03-KA1 [test]: Gdy użytkownik otworzy „Poranek” z danych startowych, to pozycje 4, 12 i 20 są oznaczone jako niedostępne z „Zamień”, a pozostałe 22 są zwykłe.
+- F03-KA2 [test]: Gdy na E1 jest cudza playlista obserwowana, to ma dopisek „Playlista innej osoby — nie można jej sprawdzić” i nie otwiera E2 (A2).
+- F03-KA3 [test]: Gdy użytkownik kliknie „Zamień” na pozycji 12, to trafia na E4 ze ścieżką „Playlisty › Poranek › Wybierz zamiennik”.
+- F03-KA4 [test]: Gdy dane startowe mają 12 niedostępnych pozycji na playlistach, to E3 pokazuje 12 wierszy, a utwór stojący dwa razy na Podróżach ma dwa wiersze: pozycja 15 i pozycja 25.
+- F03-KA5 [test]: Gdy nie ma niedostępnych utworów, to E3 pokazuje „Nie masz niedostępnych utworów. Wszystkie utwory na Twoich playlistach działają.” i „Wróć do playlist”.
+- F03-KA6 [test]: Gdy użytkownik wybierze wiersz E3 klawiszem Enter, to otwiera się E4 dla tej pozycji ze ścieżką „Playlisty › Utwory niedostępne › Wybierz zamiennik”.
+- F03-KA7 [test]: Gdy playlista jest pusta, to E2 pokazuje „Ta playlista jest pusta.”
+
+## Przypadki brzegowe i błędy
+- Plik lokalny na Skupieniu (pozycja 13): zwykły wiersz bez „Zamień”, nie ma go na E3 (A8).
+- Każdy poziom ścieżki nawigacji poza bieżącym jest klikalny; ścieżka zostaje widoczna przy przewijaniu (W2).
+- Niedostępność rozpoznawalna nie tylko kolorem: etykieta i przycisk (sekcja 9).
+- Długa playlista (kilkaset utworów): przewijanie bez utraty ścieżki nawigacji; sposób wyświetlania dużych list ustala plan.
+
+## Ochrona danych
+Poziom P0, funkcja nie dotyka danych osobowych poza treścią konta użytkownika. Testy na danych startowych z F00.
+
+## Poza zakresem tej karty
+Ekran E4 i wyszukiwanie wersji (F05), zapis (F06), „Zamień wszędzie” (Później).
+
+## Jak sprawdzić ręcznie
+1. W trybie atrapy otwórz Poranek i sprawdź, czy pozycje 4, 12 i 20 mają „Zamień”.
+2. Otwórz „Utwory niedostępne”, policz wiersze (12) i znajdź dwa wiersze Podróży.
+3. Przejdź klawiszem Tab do wiersza E3, naciśnij Enter i sprawdź ścieżkę nawigacji na E4.
+4. Kliknij „Playlisty” w ścieżce i sprawdź, czy wracasz na E1.
