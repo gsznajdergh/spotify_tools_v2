@@ -1,0 +1,266 @@
+# Plan techniczny: Spotify tools
+Faza A · wersja 1 · 23.11.2026 · poziom Najwyższy
+Źródła: `AGENTS.md`, `docs/specyfikacja.md` (sekcje 3, 6, 7, 8, 9, 13), wszystkie karty w `docs/funkcje/`, `design.md` 1.1, aktualna dokumentacja Spotify for Developers sprawdzona 23.11.2026 (linki przy każdym ustaleniu).
+
+> **Status Fazy A: PASS — pytanie blokujące rozstrzygnięte 23.11.2026 (wariant a → propozycja DEC-20). Zostały 3 pytania nieblokujące (sekcja 10).**
+> - Główna ścieżka MVP jest możliwa: niedostępne utwory **da się** wiarygodnie wykryć (R1 rozstrzygnięte na TAK, sekcja 2.2).
+> - Odsłuch w przeglądarce jest możliwy i **nie** wymaga uprawnienia do e-maila (R8 rozstrzygnięte, sekcja 2.7).
+> - Jedno kryterium akceptacji (F06-KA1, część o powtórzonym utworze na „Podróżach”) wymagało decyzji, bo Spotify nie potrafi usunąć jednego z dwóch identycznych utworów z playlisty (sekcja 2.4). Właściciel wybrał wariant (a): jedna zamiana obejmuje wszystkie wystąpienia na tej playliście. Zmiany w specyfikacji i kartach czekają na zgodę (sekcja 10).
+> - Nazwa „Spotify tools” jest wprost sprzeczna z aktualnymi wytycznymi marki Spotify (sekcja 2.12, pytanie P2). To decyzja produktowa, nie techniczna.
+> - Kodu nie ma: Faza A go nie pisze. Budowa rusza od karty F00.
+
+---
+
+## 1. Przegląd specyfikacji (PASS / WARNING / FAIL)
+
+Sprawdzałem: kompletność, spójność wewnętrzną, zgodność kart ze specyfikacją i `design.md`, wykonalność kryteriów akceptacji.
+
+| Nr | Obszar | Werdykt | Uzasadnienie |
+|---|---|---|---|
+| P1 | Cel, użytkownicy, zakres MVP (sekcje 1–3) | PASS | Główna ścieżka opisana tak samo w sekcji 3, sekcji 5, README i karcie F06. Listy „W MVP” i „Później” rozdzielone, każda pozycja ma źródło. |
+| P2 | Wnioski z testów (sekcja 2) | PASS | W1 i W2 mają obserwację, interpretację, decyzję (DEC-1, DEC-2) i miejsce w kartach. Niepotwierdzone założenie z briefu uczciwie oznaczone jako R3. |
+| P3 | Ekrany i ścieżki (sekcja 5) | PASS | E0–E4 zgodne z kartami i `design.md` sekcja 13. Oba warianty powrotu po zapisie (E2 i E3) opisane spójnie. |
+| P4 | Model danych (sekcja 6) | PASS | Każde pole ma typ, kategorię i właściciela. Pola, których Spotify już nie zwraca, nie są w modelu — poza jednym skutkiem ubocznym, patrz P12. |
+| P5 | Ochrona danych, niezmienniki (sekcja 7) | PASS | Poziom P0 uzasadniony, N1–N6 i N2a mają konkretne testy. Bramka prawdziwych danych jest wykonalna w całości. |
+| P6 | Wymagania ogólne i `design.md` (sekcja 9) | WARNING | Wymagania są spójne, ale **atrybucja Spotify nie ma gospodarza**: sekcja 9 i `design.md` sekcja 11 jej wymagają, a żadna karta nie ma na nią kryterium akceptacji (szczegóły 2.12, pytanie P4). |
+| P7 | Karty F00–F09 (sekcja 10, `docs/funkcje/`) | WARNING | Wszystkie karty mają cel, zachowanie, dane, kryteria, przypadki brzegowe, ochronę danych, „Poza zakresem” i „Do przeczytania”. Jedno kryterium niewykonalne (F06-KA1, pytanie P1); jedno zmienia oczekiwaną wartość w trakcie budowy (F02-KA1, patrz P9). |
+| P8 | Decyzje i założenia (sekcja 11) | PASS | DEC-1–DEC-19 mają datę, źródło i wskazanie, co zmieniają. A1–A19 zaakceptowane. Łańcuch DEC-4 → DEC-10 → DEC-17 i DEC-13 → DEC-14 jest czytelny. |
+| P9 | Testy, których oczekiwany wynik się zmienia | WARNING | F02-KA1 oczekuje licznika 12, a „po F09 ten test oczekuje 14”. `AGENTS.md` zabrania zmieniania oczekiwanego wyniku istniejącego testu. Zmiana jest z góry dopuszczona w karcie, więc to nie sprzeczność, ale żeby nie wyglądała na obejście reguły, plan liczy oczekiwaną wartość z danych startowych, a nie z liczby wpisanej w test (sekcja 8). |
+| P10 | Ryzyka (sekcja 12) | PASS | R1–R9 mają skutek i działanie ograniczające. Po Fazie A: R1 i R8 zamknięte, R4 i R7 potwierdzone, R2 i R5 bez zmian, R3 i R6 bez zmian, R9 zaostrzone (2.12). |
+| P11 | Budżet czasu (sekcja 3, DEC-17, R6) | WARNING | 5 h 50 min przy 6 h to zapas ok. 10 min, co specyfikacja sama nazywa ryzykiem R6. Po Fazie A doszły trzy rzeczy, których szacunek nie obejmował: obsługa powtórzonych utworów w F06, rezygnacja ze zbiorczego odczytu utworów w F02/F05 i atrybucja Spotify. Realny szacunek to ok. 6 h 40 min (sekcja 7). |
+| P12 | Zgodność z aktualnym API Spotify | WARNING (rozstrzygnięte) | Spotify nie udostępnia operacji „podmień utwór na tej pozycji”, a usuwanie działa po adresie utworu, nie po numerze pozycji. Dla 10 z 12 niedostępnych pozycji to bez znaczenia; dla powtórzonego utworu na „Podróżach” (pozycje 15 i 25) F06-KA1 był niewykonalny tak, jak jest zapisany — rozstrzygnięte wariantem (a), propozycja DEC-20 (2.4, sekcja 10). |
+| P13 | Drobne nieścisłości w dokumentach | WARNING | `design.md` sekcja 13 odsyła do `SPEC.md`, a plik nazywa się `docs/specyfikacja.md`. Sekcja 13 specyfikacji i karty F00/F01 mówią o „adresie lokalnym” jako adresie powrotu — Spotify nie przyjmuje już `localhost` (2.8). `docs/brief.md` i `prototyp/prototyp_v4.html` są wymienione w `AGENTS.md`, README i sekcji 13, ale nie ma ich w repozytorium. |
+
+**Werdykt całości: PASS po decyzji właściciela.** Specyfikacja jest kompletna i wewnętrznie spójna; to dobra podstawa do budowy. Jedyne pytanie, które zmieniało zachowanie widziane przez użytkownika (P1), właściciel rozstrzygnął 23.11.2026. Zmian w specyfikacji i kartach nie wprowadzam sam — dokładne brzmienie jest w sekcji 10 i czeka na zgodę (`AGENTS.md`, „Sposób pracy”).
+
+---
+
+## 2. Sprawdzenie decyzji dla Fazy A w dokumentacji Spotify
+
+Stan dokumentacji na 23.11.2026. Każdy punkt ma numer z sekcji 8 specyfikacji.
+
+### 2.1 Sposób logowania, token, wygaśnięcie (punkt 1)
+**Ustalenie.** Dla aplikacji w przeglądarce bez sekretu właściwym sposobem jest Authorization Code z PKCE — dokumentacja wprost zaleca go dla aplikacji jednostronicowych i wszędzie, gdzie nie da się bezpiecznie przechowywać sekretu. Odpowiedź zawiera token odnawiania, więc sesję można przedłużyć bez ponownego logowania. Dokumentacja nie podaje twardej długości życia tokenu, tylko pole `expires_in`; poradnik odtwarzacza wspomina o godzinie. Implicit Grant jest oznaczony jako przestarzały.
+**Źródło:** https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow
+**Decyzja planu (D1).** PKCE, bez żadnego elementu serwerowego → poziom ochrony zostaje **P0**, specyfikacja nie wraca do właściciela z tego powodu (sekcja 7, zasada 4).
+**Decyzja planu (D2).** `code_verifier` oraz token dostępu i odnawiania trzymamy w `sessionStorage` tej karty przeglądarki — nigdy w `localStorage`, nigdy w adresie strony, nigdy w ciasteczku. `sessionStorage` ginie wraz z zamknięciem karty, co jest dokładnie tym, czego wymaga A10, a „Wyloguj” czyści go jawnie (N6). Token w pamięci samego skryptu byłby bezpieczniejszy, ale wymuszałby ponowne logowanie po każdym odświeżeniu strony, czego karta F01 nie przewiduje.
+**Skutek dla F01-KA5.** Wybieramy wariant „aplikacja odnawia token bez utraty bieżącego ekranu”, a dialog „Sesja wygasła. Zaloguj się ponownie.” zostaje jako zachowanie awaryjne, gdy odnowienie się nie uda. Wybór na E4 nigdy nie jest wysyłany bez ponownego kliknięcia „Zapisz”.
+
+### 2.2 Wykrywanie niedostępnego utworu — R1, najważniejsze pytanie Fazy A (punkt 2)
+**Ustalenie — R1 rozstrzygnięte na TAK.** Z obiektu utworu w trybie deweloperskim usunięto `available_markets`, `linked_from` i `popularity`, ale pola **`is_playable` i `restrictions` zostały**: nie ma ich na liście zmian, a dokumentacja utworu, pozycji playlisty i Polubionych nadal je opisuje. `is_playable` znaczy „utwór da się odtworzyć w danym kraju”, a `restrictions.reason` podaje powód (`market`, `product`, `explicit`).
+**Warunek konieczny.** `is_playable` pojawia się tylko wtedy, gdy zapytanie podaje parametr `market` — samo użycie tokenu użytkownika nie wystarcza. Bez `market` i bez kraju konta treść jest uznawana za niedostępną, co dałoby fałszywie szare wszystko.
+**Źródła:** https://developer.spotify.com/documentation/web-api/references/changes/february-2026 · https://developer.spotify.com/documentation/web-api/reference/get-playlists-items · https://developer.spotify.com/documentation/web-api/concepts/track-relinking
+**Decyzja planu (D3).** Przy każdym odczycie utworów podajemy `market` = kraj konta odczytany raz z `GET /me` (pole `country`). Wartość `from_token` zostaje jako zapas, jeśli kraj z `GET /me` byłby pusty.
+**Decyzja planu (D4).** „Niedostępny” = `is_playable` jest `false`. Dodatkowo zapisujemy `restrictions.reason`, ale go nie pokazujemy. Powód ma znaczenie: `market` to klasyczny szary utwór, a `product` i `explicit` to blokady wynikające z rodzaju konta albo filtra treści dla dorosłych — tam zamiana wersji niczego nie naprawi. W MVP traktujemy wszystkie trzy tak samo (tak jak aplikacja Spotify, która wszystkie wyszarza), a powód zbieramy, żeby po testach na prawdziwym koncie dało się ocenić, czy trzeba je rozdzielić.
+**Skutek dla F02.** Punkt 5 karty F02 („sposób wykrywania ustala Faza A”) jest rozstrzygnięty: `is_playable` z odpowiedzi playlisty, bez żadnego dodatkowego zapytania o utwór.
+
+### 2.3 Wyszukiwanie wersji (punkt 3)
+**Ustalenie.** `GET /search` został, ale w trybie deweloperskim `limit` ma maksimum **10** i wartość domyślną **5** (było 50 i 20); więcej wyników bierze się przez `offset`. Parametr `market` działa i filtruje wyniki do treści dostępnych w kraju konta.
+**Źródła:** https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide · https://developer.spotify.com/documentation/web-api/reference/get-track
+**Decyzja planu (D5).** Zapytanie: `type=track`, `market=<kraj konta>`, `limit=10`, zapytanie tekstowe `track:"<tytuł bazowy>" artist:"<pierwszy wykonawca>"`. Tytuł bazowy to tytuł po obcięciu dopisków z A3. Bierzemy najwyżej **3 strony** (30 wyników) na jedno szukanie; jeśli po nich nie ma 5 dostępnych wersji, pokazujemy tyle, ile jest.
+**Decyzja planu (D6).** Tryb awaryjny z A3 (ten sam tytuł, inny wykonawca) to **drugie** zapytanie, bez `artist:`, uruchamiane tylko wtedy, gdy pierwsze nie dało ani jednej wersji. W najgorszym razie jedno wejście na E4 to 6 zapytań.
+**Skutek dla F05-KA3.** Ponieważ `market` sam odfiltrowuje treści niedostępne, na prawdziwym koncie niedostępne wersje zwykle w ogóle nie wrócą. Filtr w kodzie (`is_playable !== false`) zostaje mimo to — F05-KA3 sprawdzamy na atrapie, która celowo zwraca wersje niedostępne.
+
+### 2.4 Zamiana na tej samej pozycji — punkt, w którym jest FAIL (punkt 4)
+**Ustalenie.** Spotify nie ma operacji „podmień utwór na pozycji N”. Są trzy osobne:
+- `POST /playlists/{id}/items` — dodaje utwory, przyjmuje `position` liczony od zera, do 100 naraz, zwraca `snapshot_id`;
+- `DELETE /playlists/{id}/items` — usuwa, przyjmuje **tylko `uri`** (pole `items`, do 100 obiektów) i opcjonalnie `snapshot_id`; pola `positions` nie ma w dokumentacji i jest ignorowane, gdy się je wyśle;
+- `PUT /playlists/{id}/items` — albo zmiana kolejności, albo **nadpisanie całej zawartości** playlisty, najwyżej 100 adresami.
+
+Skutek: usunięcie po adresie utworu usuwa **wszystkie** jego wystąpienia na playliście. Potwierdzają to zarówno dokumentacja (brak `positions`), jak i zgłoszenie w społeczności deweloperów Spotify, w którym autor narzędzia do usuwania duplikatów opisuje obejście: usunąć wszystkie wystąpienia, a potem dodać z powrotem te, które mają zostać. `PUT` nie jest wyjściem: nadpisuje playlistę, ogranicza się do 100 utworów i zniszczyłby daty dodania pozostałych pozycji.
+**Źródła:** https://developer.spotify.com/documentation/web-api/reference/add-items-to-playlist · https://developer.spotify.com/documentation/web-api/reference/remove-items-playlist · https://developer.spotify.com/documentation/web-api/reference/reorder-or-replace-playlists-tracks · https://community.spotify.com/t5/Spotify-for-Developers/Positions-field-in-JSON-body-is-ignored-when-removing-tracks/td-p/6044424
+**Decyzja planu (D7) — przypadek zwykły, 10 z 12 pozycji.** Zamiana to dwa wywołania w stałej kolejności: najpierw `POST` nowej wersji na numer pozycji niedostępnego utworu, potem `DELETE` niedostępnego po adresie. Ta kolejność jest celowa — jeśli drugi krok zawiedzie, użytkownik ma na playliście jeden utwór za dużo, a nie jeden za mało. To ta sama ochrona, którą N2a nakazuje dla Polubionych.
+**Skutek dla N2.** Punkt 3 karty F06 i N2 mówią o „jednej operacji”. Technicznie jedna operacja nie istnieje. Rozumiem to jako „jedna zamiana z punktu widzenia użytkownika, zapisywana w kolejności dodaj→usuń”, i tak to zbuduję; samego N2 nie zmieniam — sprawdzalny wynik (dokładnie jedna pozycja zmieniona, numer ten sam, reszta bez zmian) zostaje bez żadnej zmiany.
+**Decyzja planu (D8) — przypadek powtórzonego utworu, pozycje 15 i 25 na „Podróżach”.** Właściciel wybrał 23.11.2026 wariant (a): jedna zamiana obejmuje **wszystkie wystąpienia tego samego niedostępnego utworu na tej samej playliście**. Zapis to wtedy `POST` wybranej wersji na każdą z tych pozycji (jedno wywołanie, `uris` powtarzane) i **jedno** `DELETE` starego adresu. Nic nie może się zgubić w połowie, bo usunięcie wszystkich wystąpień jest tu zamierzone, a nie skutkiem ubocznym. Odrzucone: (b) trzeci krok przywracający usunięty utwór — ryzyko utraty drugiego wystąpienia i zmiana daty dodania; (c) powtórzone utwory poza zakresem MVP. Skutek dla dokumentów: A7, N2, N4, F03-KA4 i F06-KA1 wymagają nowego brzmienia — sekcja 10.
+
+### 2.5 Wykrywanie zmiany playlisty od wczytania — A5 (punkt 4, druga połowa)
+**Ustalenie.** `GET /playlists/{id}` nadal zwraca `snapshot_id`, `owner`, `collaborative` i `public`, a `DELETE /playlists/{id}/items` przyjmuje `snapshot_id` i sprawdza go przed zmianą. `POST` go nie przyjmuje.
+**Źródła:** https://developer.spotify.com/documentation/web-api/reference/get-playlist · https://developer.spotify.com/documentation/web-api/reference/remove-items-playlist
+**Decyzja planu (D9).** Przed zapisem pobieramy `GET /playlists/{id}?fields=snapshot_id` i porównujemy z wartością z wczytania. Różnica → nie zapisujemy, wczytujemy playlistę ponownie, komunikat z F06-KA4. Zgodność → `POST`, a potem `DELETE` z `snapshot_id` zwróconym przez `POST`, żeby i drugi krok był zabezpieczony. Koszt zapisu: 3 wywołania.
+**Decyzja planu (D10).** „Możliwa edycja” = `owner.id` równe identyfikatorowi z `GET /me` **albo** `collaborative` równe `true`. To jedyne źródło prawdy dla N5 i A2; sprawdzamy je po stronie aplikacji przed wysłaniem czegokolwiek (F06-KA7).
+
+### 2.6 Limity, skala, strategia wczytywania — R4 (punkt 5)
+**Ustalenie.** Limit zapytań liczy się w **ruchomym oknie 30 sekund** i dotyczy całej aplikacji; Spotify **nie publikuje liczby** dla trybu deweloperskiego. Przy przekroczeniu wraca kod 429 z nagłówkiem `Retry-After` w sekundach. Od 23.07.2026 przydział w trybie deweloperskim liczy się **na konto dewelopera**, czyli wspólnie dla wszystkich jego identyfikatorów aplikacji; limit identyfikatorów wzrósł z 1 do 25. Przekroczenie przydziału poznaje się po treści odpowiedzi 429 z `"reason": "QUOTA_EXCEEDED"`, co da się odróżnić od zwykłego przekroczenia tempa.
+**Źródła:** https://developer.spotify.com/documentation/web-api/concepts/rate-limits · https://developer.spotify.com/blog/2026-07-23-web-api-quota-updates
+**Ustalenie dodatkowe, którego specyfikacja nie zna.** Usunięto **zbiorcze** pobieranie utworów (`GET /tracks`, `GET /albums`, `GET /artists`); zostały wersje dla jednego elementu. To znaczy, że każde uzupełnianie danych utwór po utworze kosztuje jedno zapytanie na utwór, czyli przy 12 000 utworów jest nie do użycia.
+**Decyzja planu (D11).** Wszystko, czego potrzebuje licznik i E2, bierzemy z odpowiedzi playlisty: `GET /playlists/{id}/items` z `market`, `limit=50` i parametrem `fields`, który obcina odpowiedź do potrzebnych pól. **Zero** zapytań o pojedyncze utwory w F02 i F03.
+**Szacunek jednego pełnego sprawdzenia (40 playlist po 300 utworów, 500 Polubionych):** `GET /me` 1 + `GET /me/playlists` 1 + 40 × 6 stron = 240 + Polubione 10 → **ok. 252 zapytania**, wysyłane po 2–3 równolegle. Jedno wejście na E4: 1–6. Jeden zapis: 3. Ponieważ Spotify nie podaje liczby, planu nie opieramy na żadnym założonym limicie: honorujemy `Retry-After`, a przy `QUOTA_EXCEEDED` pokazujemy komunikat bez ponawiania.
+**Decyzja planu (D12).** Wskaźnik postępu z A6 liczymy w playlistach („Sprawdzono 12 z 40 playlist”), bo tak brzmi tekst w karcie F02 i w `design.md` sekcja 13.
+
+### 2.7 Odsłuch w przeglądarce — R8 (punkt 7)
+**Ustalenie — R8 rozstrzygnięte na TAK.** Web Playback SDK działa i wymaga konta Premium (abonamenty tylko mobilne są wyłączone); obsługiwane przeglądarki to Chrome, Firefox, Safari i Microsoft Edge na macOS, Windows i Linuksie, czyli dokładnie zestaw z sekcji 8. Potrzebne uprawnienie to `streaming`, opisane jako „dostępne obecnie dla Web Playback SDK”, z wymogiem konta Premium. **Uprawnienia do e-maila nie wymaga** — ani strona uprawnień, ani dokumentacja odtwarzacza nie wiążą `streaming` z `user-read-email`. Rodzaj konta (Premium) czyta się z `GET /me` (pole `product`), do czego służy `user-read-private`.
+**Źródła:** https://developer.spotify.com/documentation/web-playback-sdk · https://developer.spotify.com/documentation/web-api/concepts/scopes
+**Czego dokumentacja nie mówi.** Nie pisze, co się stanie z muzyką grającą na innym urządzeniu użytkownika. SDK tworzy w przeglądarce nowe urządzenie Spotify Connect, a odtworzenie na nim w praktyce przenosi odtwarzanie — czyli muzyka na telefonie najprawdopodobniej zamilknie. Tego nie potwierdzę w dokumentacji ani na atrapie; to jedyna część R8, która zostaje otwarta (pytanie P3, nieblokujące).
+**Uwaga do N3.** SDK ładuje skrypt z `https://sdk.scdn.co` i strumieniuje z serwerów treści Spotify, czyli z domen Spotify, ale **nie** z `api.spotify.com`. Test N3 (F06-KA9, F07) musi dopuszczać listę domen Spotify, a nie jeden adres, inaczej po F07 zacznie wypadać.
+**Uwaga do licencji.** Dokumentacja SDK zastrzega, że nie wolno go używać w projektach komercyjnych bez pisemnej zgody Spotify. Nasz projekt jest osobisty i niekomercyjny, więc warunek jest spełniony; warto go pamiętać, gdyby kiedyś się to zmieniło.
+
+### 2.8 Uruchomienie lokalne, adresy powrotu, hosting (punkt 8)
+**Ustalenie — poprawka do sekcji 13 specyfikacji.** `localhost` **nie jest już dopuszczalnym** adresem powrotu. Trzeba podać wprost adres pętli zwrotnej: `http://127.0.0.1:PORT` albo `http://[::1]:PORT`. Dla adresów innych niż pętla zwrotna wymagany jest HTTPS. Zarejestrowany adres musi się zgadzać dokładnie; jedyny wyjątek to numer portu dla adresu pętli zwrotnej.
+**Źródło:** https://developer.spotify.com/documentation/web-api/concepts/redirect_uri
+**Decyzja planu (D13).** Adres lokalny: `http://127.0.0.1:5173/`. Adres publiczny po F08: `https://<nazwa>.vercel.app/`. Oba trzeba wpisać w panelu Spotify (zadania właściciela 4 i 8). README opisze to tym adresem, nie słowem „localhost”.
+**Decyzja planu (D14).** Żadnego elementu serwerowego: Vite do pracy lokalnej, statyczny wynik `vite build` na hosting. Poziom ochrony zostaje P0.
+
+### 2.9 Atrapa Spotify (punkt 9)
+**Decyzja planu (D15).** Atrapa podstawia `fetch`, a nie warstwę wyżej. Dzięki temu kod aplikacji w testach jest dokładnie tym samym kodem co na produkcji, a test „żadne wywołanie nie wychodzi poza atrapę” (F00-KA4, N3) wychodzi sam z siebie: atrapa odrzuca każdy adres, którego nie zna, i zapisuje go jako błąd testu. Dane startowe z DEC-19 leżą w jednym pliku i są jedynym źródłem liczb dla testów (patrz P9 i sekcja 8).
+
+### 2.10 Budżet czasu Fazy A (punkt 10)
+Faza A zmieściła się w założonych 45 minutach. R1 wypadło pomyślnie, więc tworzę pełny plan; R8 też, więc F07 zostaje w zakresie bez powrotu do właściciela. Zatrzymanie, które robię, wynika z pytania P1, nie z braku możliwości API.
+
+### 2.11 Polubione utwory (punkt 11)
+**Ustalenie.** Odczyt został: `GET /me/tracks` jest na liście nadal dostępnych, obsługuje `market` (więc `is_playable` działa tak samo jak na playlistach), `limit` do 50, stronicowanie przez `offset`, i zwraca `added_at` dla każdej pozycji. Zapis i usuwanie zastąpiono funkcjami ogólnymi biblioteki: `PUT /me/library`, `DELETE /me/library` i `GET /me/library/contains`, wszystkie przyjmujące adresy Spotify (`uris`) w zapytaniu, z uprawnieniami `user-library-read` i `user-library-modify`.
+**Źródła:** https://developer.spotify.com/documentation/web-api/reference/get-users-saved-tracks · https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide
+**Ustalenie — A17 rozstrzygnięte na NIE.** Nie ma żadnego parametru na datę polubienia; `added_at` ustawia Spotify. Pierwotnej daty **nie da się zachować**, więc warunkowa część A17 („jeśli Faza A pokaże, że da się…”) odpada, a informacja „W Polubionych utworach nowa wersja pojawi się na górze listy.” zostaje na stałe. To samo dotyczy przypadku brzegowego w karcie F09.
+**Decyzja planu (D16).** F09 zapisuje tak: `GET /me/library/contains` dla wybranej wersji (obsługa A19) → `PUT /me/library` z wybraną wersją → po potwierdzeniu `DELETE /me/library` z niedostępną. Kolejność wymuszona przez N2a. Odpowiednik A5 dla Polubionych (brak `snapshot_id`) robimy przez `GET /me/library/contains` dla niedostępnego utworu bezpośrednio przed zapisem: jeśli go już nie ma, nic nie dodajemy i pokazujemy komunikat z F06-KA4.
+
+### 2.12 Tryb deweloperski, marka, atrybucja (punkty 6 i 8; R7, R9)
+**Ustalenie — R7 potwierdzone co do słowa.** „Do 5 uwierzytelnionych użytkowników Spotify może korzystać z aplikacji w trybie deweloperskim”; „właściciel aplikacji musi mieć konto Spotify Premium, żeby aplikacje w trybie deweloperskim działały”. Każdą osobę dodaje się ręcznie w panelu (Settings → Users Management → Add new user, imię i adres e-mail konta Spotify). Konto spoza listy dostaje **kod 403**, co potwierdza wykonalność F08-KA3. Szerszy dostęp (Extended Quota Mode) od 15.05.2025 jest tylko dla organizacji i wymaga m.in. **250 tys. aktywnych użytkowników miesięcznie** — dla projektu dla znajomych nieosiągalny, co zamyka wariant (c) z Q13 ostatecznie.
+**Źródło:** https://developer.spotify.com/documentation/web-api/concepts/quota-modes
+**Ustalenie — R9 jest poważniejsze, niż zakłada DEC-12.** Wytyczne dla deweloperów mówią wprost: „Nazwa aplikacji nie powinna zawierać słowa »Spotify« ani być podobna do »Spotify« w brzmieniu lub pisowni” i „Nie używaj znaków towarowych Spotify, w całości ani w części, w nazwie swojej firmy, produktu, aplikacji, usługi ani witryny”. Nazwa „Spotify tools” łamie oba zdania. To nie jest już ogólne ryzyko, tylko konkretna niezgodność z regułą — dlatego wracam z tym do właściciela (pytanie P2), mimo że DEC-12 przyjmuje ryzyko.
+**Ustalenie — atrybucja.** „Treści ze Spotify musisz zawsze oznaczać logo Spotify”, a dotyczy to każdych metadanych: nazw wykonawców, albumów, tytułów i okładek. W integracjach należy używać pełnego logo (znak plus napis), zielonego tylko na czarnym lub białym tle, w wersji jednobarwnej na pozostałych, nie mniejszego niż 70 px. Link do Spotify ma mieć jedną z etykiet: „OPEN SPOTIFY”, „PLAY ON SPOTIFY” albo „LISTEN ON SPOTIFY”. Logo własnej aplikacji nie może przypominać logo Spotify ani jego elementów, w tym zieleni — co potwierdza słuszność DEC-18 punkt 4.
+**Źródło:** https://developer.spotify.com/documentation/design
+**Skutek.** E2, E3, E4 i E1 pokazują metadane Spotify, więc atrybucja dotyczy praktycznie każdego ekranu, a żadna karta jej nie ma w kryteriach akceptacji (P6). To pytanie P4 — nieblokujące, ale do rozstrzygnięcia przed F08, bo dotyczy wyglądu wszystkich ekranów.
+
+### 2.13 Uprawnienia, o które prosi aplikacja (sekcja 7)
+Pełna lista po Fazie A, bez ani jednego nadmiarowego:
+
+| Uprawnienie | Po co | Karta |
+|---|---|---|
+| `playlist-read-private` | odczyt playlist prywatnych | F02 |
+| `playlist-read-collaborative` | playlisty współtworzone w `GET /me/playlists` | F02 |
+| `playlist-modify-private` | zapis na playliście prywatnej | F06 |
+| `playlist-modify-public` | zapis na playliście publicznej | F06 |
+| `user-library-read` | odczyt Polubionych i `GET /me/library/contains` | F09 |
+| `user-library-modify` | `PUT`/`DELETE /me/library` | F09 |
+| `user-read-private` | kraj konta (`country`, potrzebny do `market`) i rodzaj konta (`product`, Premium) | F02, F07 |
+| `streaming` | odtwarzanie w przeglądarce | F07 |
+
+**Nie prosimy o:** `user-read-email`, `user-read-recently-played`, `user-top-read`, `user-follow-*`, `ugc-image-upload`, uprawnień do odtwarzacza (`user-modify-playback-state`, `user-read-playback-state`) — SDK ich w tym zastosowaniu nie potrzebuje, bo nie sterujemy cudzymi urządzeniami.
+**Decyzja planu (D17).** F01 prosi o uprawnienia z wierszy F02 i F06 oraz `user-read-private`; `user-library-*` dochodzi w F09, `streaming` w F07. Spotify nadaje uprawnienia tylko przy logowaniu, więc po dodaniu nowego uprawnienia trzeba się wylogować i zalogować ponownie — to trafi do README i do kroków ręcznych tych kart.
+
+---
+
+## 3. Architektura i pliki
+
+Strona statyczna, bez własnej bazy i bez serwera (DEC-11, D14). Zwykły JavaScript i moduły ES, bez frameworka: zakres MVP to pięć ekranów, a framework w budżecie 6 godzin kosztuje więcej, niż daje.
+
+| Plik / folder | Co w nim jest | Karta |
+|---|---|---|
+| `index.html` | jedna strona, punkt wejścia | F00 |
+| `src/main.js` | start aplikacji, prosty router na adresach z `#` jak w prototypie | F00 |
+| `src/spotify/zapytania.js` | jedyne miejsce, które wywołuje `fetch`: nagłówek z tokenem, obsługa 429 z `Retry-After` i `QUOTA_EXCEEDED`, obsługa 401 (odnowienie tokenu), brak połączenia | F00, F02 |
+| `src/spotify/logowanie.js` | PKCE, `sessionStorage`, wylogowanie, odnawianie | F01 |
+| `src/spotify/playlisty.js` | `GET /me/playlists`, `GET /playlists/{id}/items`, `fields`, stronicowanie, `market` | F02 |
+| `src/spotify/dostepnosc.js` | reguła „niedostępny” (D4), licznik, pomijanie plików lokalnych i podcastów (A8) | F02 |
+| `src/spotify/szukanie.js` | reguła dopasowania z A3, tryb awaryjny, do 5 wersji (D5, D6) | F05 |
+| `src/spotify/zamiana.js` | kolejność dodaj→usuń, `snapshot_id`, blokada N5 (D7, D9, D10) | F06 |
+| `src/spotify/biblioteka.js` | Polubione: odczyt i zapis przez `/me/library` (D16) | F09 |
+| `src/spotify/odtwarzacz.js` | Web Playback SDK, stan odtwarzania, brak Premium | F07 |
+| `src/widoki/e0…e4.js` | ekrany; teksty komunikatów dokładnie z kart | F01–F09 |
+| `src/widoki/sciezka.js` | ścieżka nawigacji, przyklejona, klikalne poziomy (W2) | F03 |
+| `src/style/zmienne.css`, `src/style/app.css` | zmienne z `design.md` sekcja 10 z własnym akcentem (DEC-18), komponenty z sekcji 6 i 13 | F00 |
+| `src/atrapa/fetch.js`, `src/atrapa/dane-startowe.js`, `src/atrapa/odtwarzacz.js` | atrapa Spotify i odtwarzacza, dane z DEC-19 (D15) | F00 |
+| `testy/*.test.js` | testy jednym poleceniem, osobny plik na niezmienniki N1–N6 i N2a | F00+ |
+| `.env.example`, `.gitignore`, `.claude/settings.json` | `VITE_SPOTIFY_CLIENT_ID`, `VITE_SPOTIFY_REDIRECT_URI`, `VITE_TRYB_ATRAPY` bez wartości; blokada odczytu `.env` | F00 |
+
+Narzędzia: Vite (praca lokalna i build), Vitest (testy, `npm test`). Oba bez konfiguracji serwerowej.
+
+---
+
+## 4. Statusy funkcji i co robi każda karta
+
+| ID | Funkcja | Priorytet | Status | Co doszło po Fazie A |
+|---|---|---|---|---|
+| F00 | Fundament i zabezpieczenia | MVP-1 | **gotowa do budowy** | atrapa na poziomie `fetch` (D15); adres powrotu `127.0.0.1` w README (D13); nazwy zmiennych do `.env.example` (sekcja 3) |
+| F01 | Logowanie i wylogowanie | MVP-1 | **gotowa do budowy** | PKCE (D1), `sessionStorage` (D2), wariant „odnawianie bez utraty ekranu” dla F01-KA5, lista uprawnień (D17) |
+| F02 | Playlisty i licznik | MVP-1 | **gotowa do budowy** | wykrywanie przez `is_playable` z `market` (D3, D4); zakaz zapytań o pojedyncze utwory (D11); `fields` i `limit=50`; obsługa 429 z `Retry-After` |
+| F03 | Playlista i lista niedostępnych | MVP-1 | **gotowa do budowy** | bez zmian; cudza playlista nie zwraca liczby utworów, co samo spełnia F03-KA2 |
+| F05 | Wyszukiwanie zamienników | MVP-1 | **gotowa do budowy** | `limit=10`, do 3 stron, drugie zapytanie jako tryb awaryjny (D5, D6) |
+| F06 | Zapis zamiany | MVP-1 | **gotowa do budowy po zgodzie na DEC-20** | kolejność dodaj→usuń (D7); `snapshot_id` dla A5 (D9); powtórzony utwór — wszystkie wystąpienia naraz (D8) |
+| F07 | Odsłuch w aplikacji | MVP-2 | **gotowa do budowy** | R8 na TAK: Premium, `streaming`, bez e-maila; test N3 musi dopuszczać domeny Spotify (2.7); P3 do sprawdzenia ręcznie |
+| F08 | Publikacja i dostęp | MVP-2 | **gotowa do budowy** | dwa adresy powrotu (D13); 403 dla konta spoza listy potwierdza F08-KA3; atrybucja — P4 |
+| F09 | Polubione utwory | MVP-2 | **gotowa do budowy** | `/me/library` z `uris` (D16); A17 rozstrzygnięte na NIE — informacja zostaje na stałe |
+
+---
+
+## 5. Kolejność pracy i punkty kontrolne
+
+Kolejność z sekcji 3 specyfikacji zostaje: F00 → F01 → **F02 (punkt kontrolny: licznik na prawdziwym koncie)** → F03 → **F05 (punkt kontrolny: widać wersje, nic się nie zmienia)** → **F06 (punkt kontrolny: pełna ścieżka)** → Faza C dla F06 → F09 → Faza C dla F09 → F07 → F08 → Faza C całego MVP.
+
+Jedna zmiana w kolejności względem sekcji 3: **F09 przed F07 i F08**, a weryfikację Fazy C dla F09 robimy zaraz po niej. Powód: F09 zmienia prawdziwe dane (Polubione), a F07 i F08 nie zmieniają niczego, więc karty dotykające danych kończymy razem, póki kontekst jest świeży. Plan czasu w sekcji 3 i tak stawia Fazę C dla F09 przed F07.
+
+Po Fazie A realny szacunek rośnie z 5 h 50 min do **ok. 6 h 30 min**: F06 +10 min (wariant (a) jest prostszy od obejścia: dodanie na kilka pozycji i jedno usunięcie), F02 +10 min (`fields`, stronicowanie, obsługa 429), atrybucja +15 min rozłożone na F03 i F08, minus 5 min na F07, bo R8 jest już sprawdzone. Przekroczenie DEC-17 o ok. 30 min — to realizacja ryzyka R6, nie nowy problem; wariant awaryjny z R6 zostaje bez zmian: jeśli czas się skończy przed F06, F06 przechodzi do następnej sesji i nie zapisujemy na skróty.
+
+---
+
+## 6. Testy i atrapa
+
+- `npm test` uruchamia wszystko; atrapa podstawia `fetch` i odrzuca każdy nieznany adres (F00-KA4, N3).
+- Osobny plik na każdy niezmiennik: `testy/niezmienniki-N1.test.js` … `N6`, plus `N2a`. Tych plików nie zmieniamy przy kolejnych kartach.
+- **Liczby w testach biorą się z danych startowych, nie z wpisanej wartości.** Licznik oczekiwany w F02-KA1 liczymy z pliku `dane-startowe.js` (suma niedostępnych pozycji na playlistach do edycji, bez plików lokalnych). Dzięki temu po F09, gdy do licznika wchodzą Polubione, test przechodzi z 12 na 14 bez ręcznego podmieniania oczekiwanej wartości — czyli bez pozornego złamania reguły z `AGENTS.md` (P9).
+- Test N3 od F07 dopuszcza listę domen Spotify (`api.spotify.com`, `accounts.spotify.com`, `sdk.scdn.co` i serwery treści), a nie jeden adres (2.7).
+- Przypadki, które atrapa musi umieć poza DEC-19: 429 z `Retry-After`, 429 z `QUOTA_EXCEEDED`, 403 (konto spoza listy dostępu), 401 (token wygasł), błąd zapisu, zmieniony `snapshot_id`, brak połączenia, błąd odtwarzacza, utwór bez żadnej wersji, wersje niedostępne wśród wyników szukania.
+
+---
+
+## 7. Później
+Lista z sekcji 3 specyfikacji zostaje bez zmian. Faza A dodaje:
+- rozdzielenie powodów niedostępności (`restrictions.reason`: `market`, `product`, `explicit`) na osobne komunikaty — w MVP wszystkie traktujemy tak samo (D4);
+- „Zamień wszędzie” dotyczy teraz tylko tego samego utworu na **różnych** playlistach — wystąpienia na jednej playliście załatwia DEC-20;
+- zapas na wypadek, gdyby Spotify przywróciło usuwanie po numerze pozycji — wtedy obejście z P1 można usunąć;
+- własna domena i wersja na telefon — bez zmian.
+
+## 8. Wnioski
+Trail-code jest w repozytorium (`.trail/`), więc wnioski z tej sesji zapiszemy jako learnings, nie tutaj. Proponowana treść (do zapisu po zgodzie właściciela, `trail note --touches docs/plan.md --anyway`) jest w odpowiedzi agenta na końcu sesji; dotyczy dwóch rzeczy: wykrywania niedostępności przez `is_playable` z `market` (plik `src/spotify/dostepnosc.js`) i braku usuwania po numerze pozycji (`src/spotify/zamiana.js`).
+
+## 9. Następny krok
+Zatwierdź zmiany w specyfikacji, kartach i `AGENTS.md` wypisane w sekcji 10 (DEC-20, A7, N2, N4, F03-KA4, F06-KA1, F06-KA10). Potem: `F00 Fundament` w nowej sesji, polecenie Fazy B z sekcji 13 specyfikacji.
+Zadania właściciela do zrobienia przed F01, z poprawką z Fazy A: zadanie 4 z sekcji 13 — adres powrotu w panelu Spotify to **`http://127.0.0.1:5173/`**, nie `localhost` (2.8).
+
+---
+
+## 10. Pytania i zmiany do zatwierdzenia
+
+### P1 · ROZSTRZYGNIĘTE 23.11.2026 — powtórzony niedostępny utwór
+Właściciel wybrał wariant **(a)**: jedno kliknięcie „Zamień” wstawia wybraną wersję na **wszystkie** pozycje, na których ten sam niedostępny utwór stoi na tej playliście. Odrzucone: (b) trzeci krok przywracający usunięty utwór, (c) powtórzone utwory poza zakresem MVP.
+
+Zgodnie z `AGENTS.md` nie zmieniam specyfikacji ani kart sam. Poniżej dokładne brzmienie do zatwierdzenia — **sześć miejsc w trzech plikach**. Powiedz „tak” i wprowadzam je, albo popraw brzmienie.
+
+**1. `docs/specyfikacja.md`, sekcja 11 — nowa decyzja**
+> DEC-20 · 23.11.2026: Zamiana obejmuje wszystkie wystąpienia tego samego niedostępnego utworu na tej samej playliście; jedno kliknięcie „Zamień” wstawia wybraną wersję na każdą z tych pozycji — źródło: odpowiedź właściciela na pytanie P1 z Fazy A (wariant a). Powód: Spotify usuwa utwór z playlisty tylko po adresie, nie po numerze pozycji, więc usunięcie jednego z dwóch identycznych utworów nie jest możliwe (`docs/plan.md`, 2.4). Zmienia A7, N2, N4, F03-KA4 i F06-KA1. Odrzucone: (b) trzeci krok przywracający usunięty utwór — ryzyko utraty drugiego wystąpienia; (c) powtórzone utwory poza zakresem MVP.
+
+**2. `docs/specyfikacja.md`, sekcja 11 — A7 w nowym brzmieniu**
+> A7: Ten sam niedostępny utwór stojący kilka razy na **tej samej** playliście to jeden wiersz na E3, z dopiskiem „2 wystąpienia (pozycje 15 i 25)”, i jedna zamiana, która wstawia wybraną wersję na wszystkie te pozycje (DEC-20). Ten sam utwór na **różnych** playlistach to osobne wiersze i osobne zamiany („Zamień wszędzie” — Później).
+
+**3. `docs/specyfikacja.md` sekcja 7 i `AGENTS.md` — N2 w nowym brzmieniu (pierwsze zdanie)**
+> N2: Jedna zamiana zmienia dokładnie te pozycje, na których stoi wybrany niedostępny utwór na tej playliście — zwykle jedną, a przy powtórzeniu wszystkie jego wystąpienia (DEC-20): niedostępny utwór znika, wybrany stoi na tych samych numerach pozycji, pozostałe utwory i ich kolejność są bez zmian.
+
+Reszta N2 (test, wyjątek dla Polubionych z A17) zostaje bez zmian.
+
+**4. `docs/specyfikacja.md` sekcja 7 i `AGENTS.md` — N4 w nowym brzmieniu**
+> N4: Po udanej zamianie licznik na E1 jest mniejszy dokładnie o liczbę zamienionych pozycji (zwykle 1; przy powtórzonym utworze o liczbę jego wystąpień, DEC-20), a po nieudanej — bez zmian.
+
+**5. `docs/funkcje/F03-playlista-i-niedostepne.md` — F03-KA4 w nowym brzmieniu**
+> F03-KA4 [test]: Gdy dane startowe mają 12 niedostępnych pozycji na playlistach, to E3 pokazuje **11 wierszy**, a utwór stojący dwa razy na Podróżach ma **jeden** wiersz z dopiskiem „2 wystąpienia (pozycje 15 i 25)”.
+
+Licznik na E1 zostaje 12 — liczy pozycje, nie wiersze, więc F02-KA1 bez zmian.
+
+**6. `docs/funkcje/F06-zapis-zamiany.md` — F06-KA1 i nowe F06-KA10**
+> F06-KA1 [test]: … to samo dla pozycji pierwszej i ostatniej; dla pozycji 15 na Podróżach wybrana wersja stoi **i na 15, i na 25**, liczba utworów to nadal 25, a pozostałe pozycje są bez zmian (N2, DEC-20).
+>
+> F06-KA10 [test]: Gdy użytkownik zamieni powtórzony utwór na Podróżach, to licznik spada z 12 do 10, a z E3 znika jeden wiersz (N4, DEC-20).
+
+### P2 · Nazwa aplikacji i wytyczne marki Spotify (DEC-12, R9)
+Aktualne wytyczne Spotify mówią wprost, że nazwa aplikacji nie może zawierać słowa „Spotify” ani używać znaków towarowych Spotify w nazwie produktu czy witryny (źródło w 2.12). DEC-12 zostawia nazwę „Spotify tools” i przyjmuje ryzyko, ale wtedy ryzyko było ogólne, a teraz jest to konkretna, nazwana reguła. Skutek dotyczy też adresu publicznego z F08 (nazwa w adresie `*.vercel.app`). Zostawiamy nazwę i przyjmujemy ryzyko świadomie, czy zmieniamy ją przed F08? Dopisek „Nieoficjalne narzędzie, niezwiązane ze Spotify” (A16) i własny odcień zieleni (DEC-18) ograniczają ryzyko, ale nie usuwają niezgodności samej nazwy. Decyzja jest Twoja — ja tylko zgłaszam, co mówi dokumentacja.
+
+### P3 · NIEBLOKUJĄCE — odsłuch a muzyka na innym urządzeniu (R8)
+Dokumentacja nie mówi, co się stanie, gdy klikniesz ▶ w aplikacji, a na telefonie gra muzyka. Odtwarzacz w przeglądarce jest nowym urządzeniem Spotify Connect, więc najprawdopodobniej przejmie odtwarzanie i muzyka na telefonie zamilknie. Na atrapie tego nie sprawdzę. Zgoda, żeby zbudować F07 z informacją na E4 w stylu „Odsłuch przeniesie odtwarzanie do tej karty przeglądarki”, a Ty sprawdzisz to w F07-KA7 na swoim koncie i wtedy ustalimy ostateczny tekst?
+
+### P4 · NIEBLOKUJĄCE — atrybucja Spotify nie ma swojej karty
+Sekcja 9 specyfikacji i `design.md` sekcja 11 wymagają logo Spotify przy treściach ze Spotify i linku „Otwórz w Spotify”, a wytyczne są konkretne: pełne logo (znak plus napis), nie mniejsze niż 70 px, zielone tylko na czarnym lub białym tle, i jedna z etykiet „OPEN SPOTIFY” / „PLAY ON SPOTIFY” / „LISTEN ON SPOTIFY” — czyli po angielsku, choć interfejs jest polski (A9). Żadna karta nie ma na to kryterium akceptacji. Proponuję: logo Spotify w stopce każdego ekranu z metadanymi (dochodzi do F03) i link „Otwórz w Spotify” przy każdej wersji na E4 (dochodzi do F05), z angielską etykietą zgodnie z wytycznymi. Dopisujemy te dwa kryteria do kart F03 i F05, czy wolisz inne rozwiązanie?
+
+### Czego nie pytam, bo Faza A rozstrzygnęła
+R1 (wykrywanie niedostępnych) — TAK, przez `is_playable` z `market`. R8 (odsłuch) — TAK, Premium i `streaming`, bez uprawnienia do e-maila. A17 (data polubienia) — NIE da się zachować, informacja zostaje na stałe. F01-KA5 (wygaśnięcie tokenu) — odnawianie bez utraty ekranu. R7 (5 osób, Premium właściciela) — potwierdzone co do słowa. Wariant (c) z Q13 (szerszy dostęp) — ostatecznie nieosiągalny, 250 tys. użytkowników miesięcznie.
+
+---
+
+**Kodu nie piszę (polecenie Fazy A). Po zgodzie na zmiany z sekcji 10 ruszamy od karty F00.**

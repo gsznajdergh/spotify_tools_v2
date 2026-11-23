@@ -33,10 +33,10 @@ Poziom P0: aplikacja nie ma własnej bazy; dane konta i playlist zostają w Spot
 - Jeśli mimo to zobaczysz prawdziwe dane albo klucz, nie powtarzasz ich, informujesz właściciela, a przy kluczu radzisz jego zmianę.
 - Niezmienniki, które zawsze mają test (sekcja 7):
   - N1: żadnej zmiany playlisty bez „Zapisz” na E4.
-  - N2: zamiana zmienia dokładnie jedną pozycję, na tym samym numerze; w Polubionych nowa wersja na górze, reszta bez zmian.
+  - N2: zamiana zmienia dokładnie te pozycje, na których stoi ten utwór na tej playliście (zwykle jedną, przy powtórzeniu wszystkie), na tych samych numerach; w Polubionych nowa wersja na górze, reszta bez zmian.
   - N2a: w Polubionych niedostępny utwór jest usuwany dopiero po potwierdzeniu dodania nowej wersji.
   - N3: token i dane konta trafiają wyłącznie do Spotify.
-  - N4: po udanej zamianie licznik −1, po nieudanej bez zmian.
+  - N4: po udanej zamianie licznik mniejszy o liczbę zamienionych pozycji (zwykle 1), po nieudanej bez zmian.
   - N5: brak „Zamień” i zapisu na playliście, której nie można edytować.
   - N6: po wylogowaniu w przeglądarce nie zostaje token ani dane konta.
 

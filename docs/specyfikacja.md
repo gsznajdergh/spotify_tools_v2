@@ -4,7 +4,7 @@ Przygotowano według: prompt-systemowy-bazowej-specyfikacji-M2-01.md (wersja 2.0
 
 > **Status: wersja 1, zaakceptowana przez właściciela projektu 23.11.2026.**
 > - rozstrzygnięte: Q1–Q14 (szczegóły w sekcji 12);
-> - zaakceptowane: założenia A1–A19, niezmienniki N1–N6 i N2a, decyzje DEC-1–DEC-19 (sekcje 7 i 11);
+> - zaakceptowane: założenia A1–A19, niezmienniki N1–N6 i N2a, decyzje DEC-1–DEC-20 (sekcje 7 i 11; DEC-20 dodana 23.11.2026 po Fazie A);
 > - pytań otwartych blokujących budowę nie ma; ryzyka R1–R9 sprawdza Faza A (sekcja 8), zaczynając od R1;
 > - dokumenty towarzyszące: karty w `docs/funkcje/`, `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/wnioski-z-testow.md`.
 >
@@ -148,9 +148,9 @@ Do 5 dostępnych utworów spełniających regułę z A1 i A3, wyliczonych przy w
 
 **Powiązania:** Konto ma wiele Playlist; Playlista ma wiele Pozycji; Pozycja wskazuje jeden Utwór; Utwór może być na wielu Pozycjach.
 
-**Usuwanie:** aplikacja nie usuwa playlist ani utworów. Zamiana to wstawienie nowego utworu i usunięcie niedostępnego na tej samej pozycji, jako jedna operacja (N2). Po wylogowaniu lub zamknięciu karty aplikacja nie przechowuje żadnych danych konta (A10).
+**Usuwanie:** aplikacja nie usuwa playlist ani utworów. Zamiana to wstawienie nowego utworu na pozycje niedostępnego i usunięcie niedostępnego, w kolejności najpierw dodanie, potem usunięcie (N2, DEC-20). Po wylogowaniu lub zamknięciu karty aplikacja nie przechowuje żadnych danych konta (A10).
 
-**Duplikaty:** jeśli ten sam niedostępny utwór stoi na kilku pozycjach, każda pozycja jest osobnym wierszem na E3 i osobną zamianą (A7). Zamiana zmienia tylko wskazaną pozycję, nie inne wystąpienia tego samego utworu.
+**Duplikaty:** jeśli ten sam niedostępny utwór stoi na kilku pozycjach **tej samej** playlisty, jest jednym wierszem na E3 i jedną zamianą, która obejmuje wszystkie te pozycje (A7, DEC-20). Ten sam utwór na **różnych** playlistach to osobne wiersze i osobne zamiany.
 
 **Wartości zniekształcane:** identyfikatory Spotify są tekstem, nie liczbą.
 
@@ -169,12 +169,12 @@ Do 5 dostępnych utworów spełniających regułę z A1 i A3, wyliczonych przy w
 - Spotify → konto, playlisty, zmiany playlist, odtwarzanie → do sprawdzenia w aktualnych warunkach dla deweloperów: tryb deweloperski, limit użytkowników, zasady przechowywania danych z API, wytyczne dotyczące marki i atrybucji;
 - hosting strony (Faza A, DEC-6) → adresy IP odwiedzających w logach serwera → do sprawdzenia: region, warunki.
 
-**Niezmienniki** (zaakceptowane 22.11.2026; wyjątek od N2 i N2a — 23.11.2026):
+**Niezmienniki** (zaakceptowane 22.11.2026; wyjątek od N2 i N2a — 23.11.2026; nowe brzmienie N2 i N4 — DEC-20, 23.11.2026):
 - N1: Aplikacja nie zmienia żadnej playlisty bez kliknięcia „Zapisz” przez użytkownika na E4 — test: na atrapie Spotify przejście E1→E2→E3→E4 z wyborem wersji, bez „Zapisz”, nie wywołuje żadnej operacji zapisu.
-- N2: Jedna zamiana zmienia dokładnie jedną pozycję: niedostępny utwór znika, wybrany stoi na tym samym numerze pozycji, pozostałe utwory i ich kolejność są bez zmian — test: porównanie playlisty przed i po zamianie na atrapie, także dla pozycji pierwszej i ostatniej oraz dla playlisty z tym samym utworem dwa razy. **Wyjątek dla Polubionych utworów (A17):** wybrany utwór pojawia się na górze, bo Spotify układa je według daty polubienia; niedostępny znika, pozostałe utwory i ich kolejność bez zmian — test na atrapie Polubionych.
+- N2: Jedna zamiana zmienia dokładnie te pozycje, na których stoi wybrany niedostępny utwór na tej playliście — zwykle jedną, a przy powtórzeniu wszystkie jego wystąpienia (DEC-20): niedostępny utwór znika, wybrany stoi na tych samych numerach pozycji, pozostałe utwory i ich kolejność są bez zmian — test: porównanie playlisty przed i po zamianie na atrapie, także dla pozycji pierwszej i ostatniej oraz dla playlisty z tym samym utworem dwa razy. **Wyjątek dla Polubionych utworów (A17):** wybrany utwór pojawia się na górze, bo Spotify układa je według daty polubienia; niedostępny znika, pozostałe utwory i ich kolejność bez zmian — test na atrapie Polubionych.
 - N2a: Przy zamianie w Polubionych aplikacja nigdy nie usuwa niedostępnego utworu, zanim nie potwierdzi dodania wybranego (A18) — test: atrapa zwraca błąd przy dodaniu; niedostępny utwór zostaje, licznik bez zmian.
 - N3: Token dostępu i dane konta trafiają wyłącznie do Spotify — test: atrapa sieci rejestruje wszystkie wywołania w trakcie głównej ścieżki; żadne nie idzie pod inny adres; token nie pojawia się w adresie strony po zalogowaniu ani w logach konsoli.
-- N4: Po udanej zamianie licznik na E1 jest mniejszy dokładnie o 1, a po nieudanej — bez zmian — test na atrapie z 12 niedostępnymi pozycjami (dane startowe F00).
+- N4: Po udanej zamianie licznik na E1 jest mniejszy dokładnie o liczbę zamienionych pozycji (zwykle 1; przy powtórzonym utworze o liczbę jego wystąpień, DEC-20), a po nieudanej — bez zmian — test na atrapie z 12 niedostępnymi pozycjami (dane startowe F00).
 - N5: Aplikacja nie pokazuje „Zamień” i nie wykonuje zapisu na playliście, której użytkownik nie może edytować — test: atrapa z playlistą obserwowaną cudzą; wywołanie zapisu z pominięciem interfejsu jest blokowane przez aplikację przed wysłaniem.
 - N6: Po wylogowaniu w przeglądarce nie zostaje token ani dane konta; następna osoba na tym samym komputerze nie widzi niczego z poprzedniego konta — test na atrapie: zaloguj „Użytkownik A”, wyloguj, zaloguj „Użytkownik B”; żadna playlista ani nazwa A nie jest widoczna, a pamięć przeglądarki nie zawiera danych A.
 
@@ -300,6 +300,7 @@ Pełne karty z kryteriami akceptacji, przypadkami brzegowymi i listą „Do prze
 - DEC-17 · 23.11.2026: Czas na pierwszą wersję wydłużony do około 6 godzin; w zakresie są wszystkie karty, łącznie z F09 — źródło: odpowiedź właściciela na Q14 (wariant a). Odrzucone: (b) F08 w następnej sesji, (c) F09 w następnej sesji. Zmienia DEC-10 (5,5 godziny).
 - DEC-18 · 23.11.2026: Zmiany w `design.md` dla Spotify tools: (1) niedostępny utwór bez przyciemnienia `opacity: 0.4` — szary tekst `#b3b3b3`, etykieta „Niedostępny”, przycisk „Zamień” w pełnym kolorze; (2) tekst w wierszach, przyciskach i nawigacji co najmniej 16 px, 14 px tylko dla drugorzędnych metadanych; (3) opis wyglądu ścieżki nawigacji, licznika, komunikatów w treści, postępu wczytywania, E0, błędu zapisu, wygaśnięcia sesji i informacji o Premium (`design.md`, sekcja 13); (4) własny odcień zieleni, inny niż w logo Spotify, wybierany w F00 — źródło: akceptacja propozycji z sekcji 9 przez właściciela. Ogranicza R9.
 - DEC-19 · 23.11.2026: Dane startowe atrapy w F00: 5 playlist z prototypu v4 z 11 niedostępnymi pozycjami jak w prototypie, powtórzony niedostępny utwór na Podróżach (pozycje 15 i 25), plik lokalny na Skupieniu, szósta playlista cudza bez odczytu utworów, Polubione utwory z 2 niedostępnymi; licznik 12 na playlistach, 14 po F09 — źródło: akceptacja właściciela. Poprawia wcześniejszą liczbę 13, która nie zgadzała się z prototypem (11).
+- DEC-20 · 23.11.2026: Zamiana obejmuje wszystkie wystąpienia tego samego niedostępnego utworu na tej samej playliście; jedno kliknięcie „Zamień” wstawia wybraną wersję na każdą z tych pozycji — źródło: odpowiedź właściciela na pytanie P1 z Fazy A (wariant a). Powód: Spotify usuwa utwór z playlisty tylko po adresie, nie po numerze pozycji, więc usunięcie jednego z dwóch identycznych utworów nie jest możliwe (`docs/plan.md`, 2.4). Zmienia A7, N2, N4, F03-KA4 i F06-KA1. Odrzucone: (b) trzeci krok przywracający usunięty utwór — ryzyko utraty drugiego wystąpienia; (c) powtórzone utwory poza zakresem MVP.
 
 Założenia (moje ustalenia, zaakceptowane przez właściciela 22.11.2026):
 - A1: Zamienników jest najwyżej 5, tylko dostępne w kraju konta, w kolejności od najnowszego roku wydania (jak w prototypie); żaden nie jest zaznaczony domyślnie. Kolejność potwierdzona w DEC-8; brak domyślnego zaznaczenia zaakceptowany przez właściciela 23.11.2026.
@@ -308,7 +309,7 @@ Założenia (moje ustalenia, zaakceptowane przez właściciela 22.11.2026):
 - A4: Przy błędzie zapisu: komunikat, wybór zostaje, playlista bez zmian, brak automatycznego ponowienia; komunikat „Zapisano” tylko po potwierdzeniu przez Spotify.
 - A5: Przed zapisem aplikacja sprawdza, czy playlista nie zmieniła się od wczytania; jeśli tak — nie zapisuje i wczytuje ją ponownie.
 - A6: Wszystkie playlisty są wczytywane po zalogowaniu, ze wskaźnikiem postępu; przycisk „Odśwież” na E1 wczytuje je ponownie.
-- A7: Ten sam niedostępny utwór na kilku pozycjach to osobne wiersze i osobne zamiany („Zamień wszędzie” — Później).
+- A7: Ten sam niedostępny utwór stojący kilka razy na **tej samej** playliście to jeden wiersz na E3, z dopiskiem „2 wystąpienia (pozycje 15 i 25)”, i jedna zamiana, która wstawia wybraną wersję na wszystkie te pozycje (DEC-20). Ten sam utwór na **różnych** playlistach to osobne wiersze i osobne zamiany („Zamień wszędzie” — Później).
 - A8: Pliki lokalne i odcinki podcastów są pomijane: nie liczą się do licznika i nie mają „Zamień”.
 - A9: Interfejs tylko po polsku.
 - A10: Aplikacja nie przechowuje danych konta po wylogowaniu lub zamknięciu karty; przy kolejnej wizycie wczytuje wszystko ze Spotify.
@@ -417,6 +418,6 @@ Zweryfikuj funkcję F06. Przeczytaj AGENTS.md, docs/funkcje/F06-zapis-zamiany.md
 | S10 | Brak prawdziwych danych osób | ✅ |
 | S11 | Spójne nazwy | ✅ |
 | S12 | Brak kodu i decyzji Fazy A | ✅ |
-| S13 | A i N zaakceptowane | ✅ — A1–A16 i N1–N6 zaakceptowane 22.11.2026; A17–A19, wyjątek od N2, N2a i brak domyślnego zaznaczenia w A1 — 23.11.2026 |
+| S13 | A i N zaakceptowane | ✅ — A1–A16 i N1–N6 zaakceptowane 22.11.2026; A17–A19, wyjątek od N2, N2a i brak domyślnego zaznaczenia w A1 — 23.11.2026; nowe brzmienie A7, N2 i N4 — DEC-20, 23.11.2026 |
 | S14 | Zachowanie przy błędzie | ✅ — F01, F02, F05, F06, F07, F08, F09 |
 | S15 | `README.md` według wzoru | ✅ — znaczniki `[uzupełnia: …]` tylko w miejscach dla F00, Fazy C i właściciela; bez haseł, kluczy i danych osobowych; lista zawartości repozytorium w sekcji 13 |

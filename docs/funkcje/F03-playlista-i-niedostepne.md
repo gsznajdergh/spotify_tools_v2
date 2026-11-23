@@ -15,13 +15,13 @@ Użytkownik widzi, gdzie dokładnie są niedostępne utwory — na konkretnej pl
 4. „Zamień” na E2 oraz kliknięcie albo Enter na wierszu E3 otwierają E4 dla tej pozycji z informacją, z którego ekranu przyszedł użytkownik.
 
 ## Dane
-Czyta Playlistę i Pozycje wczytane w F02; niczego nie zmienia. Każde wystąpienie niedostępnego utworu to osobny wiersz (A7).
+Czyta Playlistę i Pozycje wczytane w F02; niczego nie zmienia. Wystąpienia tego samego niedostępnego utworu na jednej playliście to jeden wiersz; na różnych playlistach — osobne wiersze (A7, DEC-20).
 
 ## Kryteria akceptacji
 - F03-KA1 [test]: Gdy użytkownik otworzy „Poranek” z danych startowych, to pozycje 4, 12 i 20 są oznaczone jako niedostępne z „Zamień”, a pozostałe 22 są zwykłe.
 - F03-KA2 [test]: Gdy na E1 jest cudza playlista obserwowana, to ma dopisek „Playlista innej osoby — nie można jej sprawdzić” i nie otwiera E2 (A2).
 - F03-KA3 [test]: Gdy użytkownik kliknie „Zamień” na pozycji 12, to trafia na E4 ze ścieżką „Playlisty › Poranek › Wybierz zamiennik”.
-- F03-KA4 [test]: Gdy dane startowe mają 12 niedostępnych pozycji na playlistach, to E3 pokazuje 12 wierszy, a utwór stojący dwa razy na Podróżach ma dwa wiersze: pozycja 15 i pozycja 25.
+- F03-KA4 [test]: Gdy dane startowe mają 12 niedostępnych pozycji na playlistach, to E3 pokazuje 11 wierszy, a utwór stojący dwa razy na Podróżach ma jeden wiersz z dopiskiem „2 wystąpienia (pozycje 15 i 25)” (A7, DEC-20).
 - F03-KA5 [test]: Gdy nie ma niedostępnych utworów, to E3 pokazuje „Nie masz niedostępnych utworów. Wszystkie utwory na Twoich playlistach działają.” i „Wróć do playlist”.
 - F03-KA6 [test]: Gdy użytkownik wybierze wiersz E3 klawiszem Enter, to otwiera się E4 dla tej pozycji ze ścieżką „Playlisty › Utwory niedostępne › Wybierz zamiennik”.
 - F03-KA7 [test]: Gdy playlista jest pusta, to E2 pokazuje „Ta playlista jest pusta.”
@@ -40,6 +40,6 @@ Ekran E4 i wyszukiwanie wersji (F05), zapis (F06), „Zamień wszędzie” (Pó�
 
 ## Jak sprawdzić ręcznie
 1. W trybie atrapy otwórz Poranek i sprawdź, czy pozycje 4, 12 i 20 mają „Zamień”.
-2. Otwórz „Utwory niedostępne”, policz wiersze (12) i znajdź dwa wiersze Podróży.
+2. Otwórz „Utwory niedostępne”, policz wiersze (11) i znajdź wiersz Podróży z dopiskiem „2 wystąpienia”.
 3. Przejdź klawiszem Tab do wiersza E3, naciśnij Enter i sprawdź ścieżkę nawigacji na E4.
 4. Kliknij „Playlisty” w ścieżce i sprawdź, czy wracasz na E1.

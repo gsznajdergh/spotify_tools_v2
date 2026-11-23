@@ -11,15 +11,15 @@ Po kliknięciu „Zapisz” wybrana wersja stoi na prawdziwej playliście na mie
 ## Zachowanie
 1. Na E4 z wybraną wersją użytkownik klika „Zapisz” → przycisk „Zapisywanie…” nieaktywny.
 2. Przed zapisem aplikacja sprawdza, że playlistę można edytować (N5) i że nie zmieniła się od wczytania (A5).
-3. Zamiana to wstawienie wybranego utworu i usunięcie niedostępnego na tej samej pozycji jako jedna operacja (N2, sposób z Fazy A).
+3. Zamiana to wstawienie wybranego utworu na pozycje niedostępnego i usunięcie niedostępnego, zawsze w kolejności dodaj → usuń (N2, DEC-20; sposób z Fazy A: `docs/plan.md`, 2.4).
 4. Po potwierdzeniu przez Spotify: powrót na ekran, z którego przyszedł użytkownik (E2 albo E3), komunikat „Zapisano. Utwór został zastąpiony.”, licznik −1, nowy utwór na tej samej pozycji.
 5. „Anuluj” wraca bez zmian (N1).
 
 ## Dane
-Zmienia jedną Pozycję na playliście: utwór niedostępny → wybrany. Numer pozycji i pozostałe pozycje bez zmian (N2); data dodania jest bieżąca (A11). Inne wystąpienia tego samego utworu nie są zmieniane (A7). Zapis tylko na playliście z „możliwa edycja = tak” zalogowanego konta.
+Zmienia jedną Pozycję na playliście: utwór niedostępny → wybrany. Numer pozycji i pozostałe pozycje bez zmian (N2); data dodania jest bieżąca (A11). Wystąpienia tego samego utworu na tej playliście są zmieniane razem; na innych playlistach — nie (A7, DEC-20). Zapis tylko na playliście z „możliwa edycja = tak” zalogowanego konta.
 
 ## Kryteria akceptacji
-- F06-KA1 [test]: Gdy użytkownik zamieni pozycję 12 na „Poranku”, to na atrapie pozycja 12 zawiera wybraną wersję, liczba utworów to nadal 25, a pozostałe pozycje są bez zmian; to samo dla pozycji pierwszej i ostatniej oraz dla pozycji 15 na Podróżach, gdzie pozycja 25 zostaje bez zmian (N2).
+- F06-KA1 [test]: Gdy użytkownik zamieni pozycję 12 na „Poranku”, to na atrapie pozycja 12 zawiera wybraną wersję, liczba utworów to nadal 25, a pozostałe pozycje są bez zmian; to samo dla pozycji pierwszej i ostatniej. Dla pozycji 15 na Podróżach wybrana wersja stoi i na 15, i na 25, liczba utworów to nadal 25, a pozostałe pozycje są bez zmian (N2, DEC-20).
 - F06-KA2 [test]: Gdy zamiana się uda, to licznik spada z 12 do 11, a wiersz znika z E3 (N4).
 - F06-KA3 [test]: Gdy Spotify zwróci błąd zapisu, to użytkownik widzi „Nie udało się zapisać zmiany. Playlista jest bez zmian. Spróbuj ponownie.”, wybór na E4 zostaje, licznik się nie zmienia, aplikacja nie ponawia sama (A4).
 - F06-KA4 [test]: Gdy playlista zmieniła się w Spotify od wczytania, to aplikacja niczego nie zapisuje, wczytuje playlistę ponownie i pokazuje „Playlista zmieniła się w międzyczasie. Sprawdź, czy utwór nadal stoi na tej pozycji.” (A5).
@@ -28,6 +28,7 @@ Zmienia jedną Pozycję na playliście: utwór niedostępny → wybrany. Numer p
 - F06-KA7 [test]: Gdy zapis na cudzej playliście zostanie wywołany z pominięciem interfejsu, to aplikacja blokuje go przed wysłaniem do Spotify (N5).
 - F06-KA8 [test]: Gdy użytkownik przejdzie E1 → E2 → E4, wybierze wersję i kliknie „Anuluj” albo poziom ścieżki nawigacji, to atrapa nie dostaje żadnej operacji zapisu (N1).
 - F06-KA9 [test]: Gdy atrapa sieci zarejestruje wywołania w trakcie całej głównej ścieżki z zapisem, to wszystkie idą do Spotify, a token nie pojawia się w adresie strony ani w logach konsoli (N3).
+- F06-KA10 [test]: Gdy użytkownik zamieni powtórzony utwór na Podróżach, to licznik spada z 12 do 10, a z E3 znika jeden wiersz (N4, DEC-20).
 
 ## Przypadki brzegowe i błędy
 - Sesja wygasła w trakcie zapisu: zachowanie z F01-KA5; wybór nie jest wysyłany bez ponownego „Zapisz”.
