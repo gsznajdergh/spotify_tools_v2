@@ -51,4 +51,4 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 - Plan techniczny: docs/plan.md
 - Raporty weryfikacji: docs/weryfikacja/
 - Testy aplikacji z ludźmi: docs/wnioski-z-testow-aplikacji.md
-- Wnioski z pracy z agentem: sekcja „Wnioski” w docs/plan.md
+- Wnioski z pracy z agentem: `.trail/learnings/` (Trail-code)
