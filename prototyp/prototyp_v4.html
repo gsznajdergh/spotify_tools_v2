@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spotify tools – prototyp</title>
+<style>
+/* ===== STYLE (wartości z DESIGN.md) ===== */
+:root{--bg:#121417;--surface:#1c2025;--surface2:#262b31;--text:#f2f4f5;--muted:#a9b2ba;--accent:#3ddc97;--on-accent:#0b1f16;--warn:#f2b24c;--err:#ff7a7a;--line:#343a42;--r:12px;--s1:8px;--s2:16px;--s3:24px;--s4:40px;
+font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f4f6f7;--surface:#fff;--surface2:#e8ecef;--text:#14181c;--muted:#4d5863;--accent:#0f8a57;--on-accent:#fff;--warn:#8a5a00;--err:#b42318;--line:#cdd4da;color-scheme:light}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-size:16px;line-height:1.45}
+main{max-width:860px;margin:0 auto;padding:var(--s3) var(--s2) 72px}
+h1{font-size:28px;margin:0 0 var(--s1)}h2{font-size:18px;margin:var(--s3) 0 var(--s1)}
+p.sub{color:var(--muted);margin:0 0 var(--s3)}
+button,a.btn{min-height:44px;min-width:44px;font:inherit;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--text);padding:0 var(--s3);cursor:pointer;display:inline-flex;align-items:center;gap:var(--s1);text-decoration:none}
+button:hover,a.btn:hover{border-color:var(--accent)}
+button:focus-visible,a:focus-visible,.row:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+.badge{background:var(--on-accent);color:var(--accent);border-radius:999px;padding:0 10px;min-width:28px;text-align:center;font-weight:700}
+.back{background:none;border:none;color:var(--muted);padding:0;margin-bottom:var(--s2)}
+.crumbs{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:4px 0;margin:0 0 var(--s2);border-bottom:1px solid var(--line)}
+.crumbs a{min-height:44px;display:inline-flex;align-items:center;color:var(--accent);text-decoration:none;padding:0 4px;border-radius:6px}
+.crumbs a:hover{text-decoration:underline}
+.crumbs .sep{color:var(--muted)}.crumbs .cur{font-weight:700;padding:0 4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--s2);margin-top:var(--s3)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:var(--s2);cursor:pointer;text-align:left;display:block;width:100%;min-height:96px;font:inherit;color:inherit}
+.card:hover{border-color:var(--accent)}
+.card b{display:block;font-size:18px}.card span{color:var(--muted)}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.row{display:grid;grid-template-columns:36px 1.4fr 1fr 1.2fr 56px;gap:var(--s1);align-items:center;min-height:48px;padding:6px var(--s2);border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:none}
+.row small{color:var(--muted)}
+.row.off{color:#7d868e;font-style:italic}.row.off *{color:#7d868e}
+.tag{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--warn)}
+.row.pick{cursor:pointer;grid-template-columns:44px 1.3fr 1.6fr 56px 150px}
+.row.pick:hover{background:var(--surface2)}
+.row.sel{outline:2px solid var(--accent);outline-offset:-2px;background:var(--surface2)}
+.note{background:var(--surface);border-left:4px solid var(--warn);padding:var(--s1) var(--s2);border-radius:8px;margin:0 0 var(--s2)}
+.empty{text-align:center;padding:var(--s4) var(--s2);color:var(--muted)}
+.bar{display:flex;gap:var(--s2);align-items:center;margin-top:var(--s3);flex-wrap:wrap}
+.err{color:var(--err)}
+#toast{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);background:var(--accent);color:var(--on-accent);padding:12px 20px;border-radius:999px;font-weight:700;display:none}
+footer{position:fixed;bottom:0;left:0;right:0;text-align:center;font-size:14px;color:var(--muted);background:var(--bg);padding:8px;border-top:1px solid var(--line)}
+.row.pl{grid-template-columns:44px 30px 1.4fr 1fr 1.2fr 56px 110px}
+.row.off button.swap{color:var(--accent);font-style:normal;padding:0 14px;border-color:var(--accent)}
+.row.pl button{padding:0;justify-content:center}
+@media (max-width:640px){.row,.row.pick{grid-template-columns:30px 1fr 52px}.row.pl{grid-template-columns:44px 30px 1fr 52px 96px}.row .c3,.row .c4,.row.pick .c4{display:none}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="toast" role="status"></div>
+<footer>Prototyp — dane fikcyjne</footer>
+<script>
+/* ===== DANE PRZYKŁADOWE (do łatwej podmiany) ===== */
+const DATA={
+ playlisty:["Poranek","Trening","Wieczór","Podróże","Skupienie"],
+ przymiotniki:["Nocny","Złoty","Cichy","Ostatni","Szklany","Letni","Zimowy","Daleki","Stary","Nowy","Biały","Czarny","Wolny"],
+ rzeczowniki:["pociąg","ogień","deszcz","wiatr","lot","taniec","cień","ślad","sen","świt"],
+ wykonawcy:["Mira Kowal","Duet Zorza","Lasy Północy","Ola Wrona","Bracia Vega","Nadia Fell","Kwartet Lato","Piotr Sowa","Echo Miasta","Klara i Fale","Radio Cisza","Tomasz Lis"],
+ albumy:["Pierwsze światło","Drogi","Okna","Przypływ","Wiosna w kablach","Miasto o świcie","Szklane lato","Zimne mapy","Echa","Dom na wzgórzu"],
+ wersje:["Największe przeboje","Live w Krakowie","Wersja rozszerzona","Remaster","Akustycznie","Singiel","Edycja jubileuszowa"],
+ inniWykonawcy:["Chór Akademicki","Jan Młyn","Trio Kawiarniane","Sara Dąb","Orkiestra Miejska"],
+ /* niedostępne: numer playlisty -> pozycje (0 = pierwszy utwór) */
+ niedostepne:{0:[3,11,19],1:[6,17],2:[2,9,22],3:[14],4:[5,20]},
+ /* utwory, dla których nie ma wersji tego samego wykonawcy (warunek awaryjny) */
+ bezWykonawcy:["1-6","3-14"]
+};
+/* ===== STAN (tylko w pamięci strony) ===== */
+const P=DATA.playlisty.map((name,pi)=>({id:pi,name,tracks:Array.from({length:25},(_,i)=>{
+ const k=pi*25+i;
+ return {k,title:DATA.przymiotniki[k%13]+" "+DATA.rzeczowniki[Math.floor(k/13)%10],artist:DATA.wykonawcy[(k*7)%12],album:DATA.albumy[k%10],year:2004+(k*3)%20,ok:!(DATA.niedostepne[pi]||[]).includes(i)};})}));
+let sel=null,playing=null,timer=null,saving=false;
+const $=s=>document.getElementById(s);
+const count=()=>P.reduce((n,p)=>n+p.tracks.filter(t=>!t.ok).length,0);
+function alts(pi,i){
+ const t=P[pi].tracks[i],fb=DATA.bezWykonawcy.includes(pi+"-"+i),n=fb?4:2+t.k%4;
+ return Array.from({length:n},(_,j)=>({id:j,title:t.title,
+  artist:fb?DATA.inniWykonawcy[j]:t.artist,
+  album:fb?"Wersje z kawiarni, cz. "+(j+1):DATA.wersje[(t.k+j)%7],
+  year:2008+(t.k*5+j*4)%17})).sort((a,b)=>b.year-a.year);}
+/* ===== EKRANY ===== */
+const B=a=>`<nav class="crumbs" aria-label="Ścieżka nawigacji">${a.map((c,i)=>(i?`<span class="sep" aria-hidden="true">›</span>`:"")+(i<a.length-1?`<a href="#${c[1]}">${c[0]}</a>`:`<span class="cur" aria-current="page">${c[0]}</span>`)).join("")}</nav>`;
+const S={
+ playlisty(){const c=count();return `${B([["Playlisty"]])}<h1>Twoje playlisty</h1><p class="sub">Pięć playlist po 25 utworów.</p>
+ <button class="primary" onclick="go('niedostepne')">Utwory niedostępne <span class="badge">${c}</span></button>
+ <div class="grid">${P.map(p=>`<button class="card" onclick="go('playlista/${p.id}')"><b>${p.name}</b><span>${p.tracks.length} utworów</span></button>`).join("")}</div>`;},
+ playlista(id){const p=P[id];return `${B([["Playlisty","playlisty"],[p.name]])}<h1>${p.name}</h1><p class="sub">${p.tracks.length} utworów</p>
+ <div class="list">${p.tracks.map((t,i)=>`<div class="row pl ${t.ok?"":"off"}"><button ${t.ok?"":"disabled"} aria-label="${t.ok?"Odtwórz utwór":"Utwór niedostępny"}" onclick="play(${i})">${playing===i?"■":"▶"}</button><small>${i+1}</small><div>${t.title}${playing===i?`<br><small style="color:var(--accent)">Odtwarzanie…</small>`:""}</div><div class="c3">${t.artist}</div><div class="c4">${t.album}</div><small>${t.year}</small>${t.ok?"<span></span>":`<button class="swap" onclick="go('zamiennik/${id}-${i}-p')">Zamień</button>`}</div>`).join("")}</div>`;},
+ niedostepne(){const l=[];P.forEach((p,pi)=>p.tracks.forEach((t,i)=>{if(!t.ok)l.push({p,pi,t,i});}));
+ return `${B([["Playlisty","playlisty"],["Utwory niedostępne"]])}<h1>Utwory niedostępne</h1><p class="sub">Wybierz utwór, który chcesz zastąpić.</p>`+
+ (l.length?`<div class="list">${l.map(x=>`<div class="row pick" tabindex="0" onclick="go('zamiennik/${x.pi}-${x.i}')" onkeydown="if(event.key==='Enter')go('zamiennik/${x.pi}-${x.i}')" style="grid-template-columns:1.4fr 1fr 1.2fr 56px"><div>${x.t.title}</div><div>${x.t.artist}</div><small>Playlista: ${x.p.name}</small><span class="tag">Wybierz</span></div>`).join("")}</div>`
+ :`<div class="list empty"><b>Nie masz niedostępnych utworów.</b><br>Wszystkie utwory na Twoich playlistach działają.<br><br><button class="primary" onclick="go('playlisty')">Wróć do playlist</button></div>`);},
+ zamiennik(k0){const q=k0.split("-"),pi=+q[0],i=+q[1],key=pi+"-"+i,fromP=q[2]==="p",t=P[pi].tracks[i],a=alts(pi,i),fb=DATA.bezWykonawcy.includes(key);
+ return `${B(fromP?[["Playlisty","playlisty"],[P[pi].name,"playlista/"+pi],["Wybierz zamiennik"]]:[["Playlisty","playlisty"],["Utwory niedostępne","niedostepne"],["Wybierz zamiennik"]])}<h1>Wybierz zamiennik</h1>
+ <p class="sub">Zastępujesz: <b>${t.title}</b> — ${t.artist} (playlista: ${P[pi].name})</p>
+ ${fb?`<div class="note">Nie znaleźliśmy innych wersji tego wykonawcy. Pokazujemy dostępne utwory o tym samym tytule innych wykonawców.</div>`:""}
+ <div class="list">${a.map(x=>`<div class="row pick ${sel===x.id?"sel":""}" tabindex="0" role="radio" aria-checked="${sel===x.id}" onclick="pick(${x.id})" onkeydown="if(event.key==='Enter')pick(${x.id})">
+ <button aria-label="Odsłuchaj" onclick="event.stopPropagation();play(${x.id})" style="padding:0;justify-content:center">${playing===x.id?"■":"▶"}</button>
+ <div><b>${x.title}</b><br><small>${x.artist}</small></div><div>${x.album}</div><small>${x.year}</small><small>${playing===x.id?"Odtwarzanie…":(sel===x.id?"✓ Wybrano":"")}</small></div>`).join("")}</div>
+ <div class="bar"><button class="primary" ${sel===null||saving?"disabled":""} onclick="save('${key}',${fromP})">${saving?"Zapisywanie…":"Zapisz"}</button><button onclick="go('${fromP?"playlista/"+pi:"niedostepne"}')">Anuluj</button><span class="${sel===null?"":"err"}" style="color:var(--muted)">${sel===null?"Wybierz jedną wersję, aby zapisać.":""}</span></div>`;},
+ mapa(){const l=["playlisty","playlista/0","niedostepne","zamiennik/0-3","zamiennik/1-6"];
+ return `${B([["Playlisty","playlisty"],["Mapa ekranów"]])}<h1>Mapa ekranów</h1><p class="sub">Widok dla twórcy i moderatora. Odświeżenie strony resetuje dane.</p><div class="list">${l.map(x=>`<div class="row" style="grid-template-columns:1fr"><a href="#${x}" style="color:var(--accent)">#${x}</a></div>`).join("")}</div>
+ <h2>Scenariusze</h2><ol><li>Podmiana: zapamiętaj licznik i pozycję szarego utworu → Utwory niedostępne → wybór → odsłuch → Zapisz → licznik −1.</li><li>Weryfikacja: wejdź na zapamiętaną playlistę → stary utwór zniknął, nowy stoi na tej pozycji.</li><li>Brak wersji tego wykonawcy: #zamiennik/1-6 oraz #zamiennik/3-14.</li></ol>
+ <button onclick="go('playlisty')">Do aplikacji</button>`;}
+};
+/* ===== LOGIKA NAWIGACJI ===== */
+function go(h){location.hash=h}
+function pick(id){sel=id;render()}
+function play(id){clearTimeout(timer);playing=playing===id?null:id;render();if(playing!==null)timer=setTimeout(()=>{playing=null;render()},4000)}
+function save(key,fromP){const [pi,i]=key.split("-").map(Number),a=alts(pi,i).find(x=>x.id===sel);saving=true;render();
+ setTimeout(()=>{P[pi].tracks[i]={k:P[pi].tracks[i].k,title:a.title,artist:a.artist,album:a.album,year:a.year,ok:true};saving=false;sel=null;playing=null;
+ go(fromP?'playlista/'+pi:'niedostepne');const t=$("toast");t.textContent="Zapisano. Utwór został zastąpiony.";t.style.display="block";setTimeout(()=>t.style.display="none",2500)},800)}
+let last="";
+function render(){const h=location.hash.slice(1)||"playlisty",[r,arg]=h.split("/");
+ const changed=h!==last;if(changed){sel=null;playing=null;clearTimeout(timer);saving=false;last=h}
+ const f=S[r]||S.playlisty;$("app").innerHTML=f(arg);if(changed)window.scrollTo(0,0)}
+window.addEventListener("hashchange",render);render();
+</script>
+</body>
+</html>
