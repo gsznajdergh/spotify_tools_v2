@@ -1,9 +1,9 @@
 # F03 · Playlista i lista utworów niedostępnych
 **Status:** do zrobienia · **Priorytet:** MVP-1 · **Złożoność:** średnia → poziom Średni — dwa ekrany z danych wczytanych w F02, bez nowego połączenia i bez zapisu
-**Zależy od:** F02 · **Źródło:** brief (Ekrany 2–3), W1, W2, prototyp E2 i E3, A2, A7, A8, DEC-1, DEC-5
+**Zależy od:** F02 · **Źródło:** brief (Ekrany 2–3), W1, W2, prototyp E2 i E3, A2, A7, A8, DEC-1, DEC-5, `docs/plan.md` sekcja 10 P4 (atrybucja, zgoda właściciela 25.11.2026)
 
 ## Do przeczytania
-AGENTS.md · docs/specyfikacja.md: sekcja 2 (W1, W2), sekcja 5 (E2, E3, główna ścieżka), sekcja 6 (Pozycja na playliście, Duplikaty), sekcja 9 · design.md: sekcja 6 (Wiersz utworu — utwór niedostępny), sekcja 13 (Ścieżka nawigacji) · prototyp: #playlista/0, #niedostepne · docs/plan.md: część F03
+AGENTS.md · docs/specyfikacja.md: sekcja 2 (W1, W2), sekcja 5 (E2, E3, główna ścieżka), sekcja 6 (Pozycja na playliście, Duplikaty), sekcja 9 · design.md: sekcja 6 (Wiersz utworu — utwór niedostępny), sekcja 11 (atrybucja), sekcja 13 (Ścieżka nawigacji) · prototyp: #playlista/0, #niedostepne · docs/plan.md: część F03
 
 ## Cel
 Użytkownik widzi, gdzie dokładnie są niedostępne utwory — na konkretnej playliście albo na jednej liście ze wszystkich playlist — i z obu miejsc przechodzi do wyboru zamiennika (W1).
@@ -13,6 +13,7 @@ Użytkownik widzi, gdzie dokładnie są niedostępne utwory — na konkretnej pl
 2. Niedostępne utwory według `design.md` (szary tekst, etykieta „Niedostępny”) z przyciskiem „Zamień” — tylko na playliście, którą można edytować (N5).
 3. Przycisk „Utwory niedostępne” na E1 otwiera E3: ścieżka „Playlisty › Utwory niedostępne”, wszystkie niedostępne pozycje z playlist do edycji: tytuł, wykonawca, playlista, numer pozycji, w kolejności playlist z E1 i numerów pozycji.
 4. „Zamień” na E2 oraz kliknięcie albo Enter na wierszu E3 otwierają E4 dla tej pozycji z informacją, z którego ekranu przyszedł użytkownik.
+5. Atrybucja: w stopce każdego ekranu z metadanymi ze Spotify jest pełne logo Spotify (znak plus napis), o szerokości co najmniej 70 px, zielone tylko na czarnym albo białym tle, w pozostałych przypadkach jednobarwne. Ta karta zakłada wspólny element stopki dla E2 i E3; E4 korzysta z niego od F05 (`docs/plan.md`, 2.12 i sekcja 10, P4).
 
 ## Dane
 Czyta Playlistę i Pozycje wczytane w F02; niczego nie zmienia. Wystąpienia tego samego niedostępnego utworu na jednej playliście to jeden wiersz; na różnych playlistach — osobne wiersze (A7, DEC-20).
@@ -25,6 +26,7 @@ Czyta Playlistę i Pozycje wczytane w F02; niczego nie zmienia. Wystąpienia teg
 - F03-KA5 [test]: Gdy nie ma niedostępnych utworów, to E3 pokazuje „Nie masz niedostępnych utworów. Wszystkie utwory na Twoich playlistach działają.” i „Wróć do playlist”.
 - F03-KA6 [test]: Gdy użytkownik wybierze wiersz E3 klawiszem Enter, to otwiera się E4 dla tej pozycji ze ścieżką „Playlisty › Utwory niedostępne › Wybierz zamiennik”.
 - F03-KA7 [test]: Gdy playlista jest pusta, to E2 pokazuje „Ta playlista jest pusta.”
+- F03-KA8 [test]: Gdy E2 albo E3 pokazuje metadane ze Spotify, to w stopce ekranu jest pełne logo Spotify (znak plus napis) o zadeklarowanej szerokości co najmniej 70 px (atrybucja — `docs/plan.md`, 2.12 i P4).
 
 ## Przypadki brzegowe i błędy
 - Plik lokalny na Skupieniu (pozycja 13): zwykły wiersz bez „Zamień”, nie ma go na E3 (A8).
@@ -43,3 +45,4 @@ Ekran E4 i wyszukiwanie wersji (F05), zapis (F06), „Zamień wszędzie” (Pó�
 2. Otwórz „Utwory niedostępne”, policz wiersze (11) i znajdź wiersz Podróży z dopiskiem „2 wystąpienia”.
 3. Przejdź klawiszem Tab do wiersza E3, naciśnij Enter i sprawdź ścieżkę nawigacji na E4.
 4. Kliknij „Playlisty” w ścieżce i sprawdź, czy wracasz na E1.
+5. Sprawdź, czy w stopce E2 i E3 jest logo Spotify i czy jest czytelne na ciemnym tle.

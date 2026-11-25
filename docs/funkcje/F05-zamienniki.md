@@ -1,9 +1,9 @@
 # F05 · Wyszukiwanie zamienników
 **Status:** do zrobienia · **Priorytet:** MVP-1 · **Złożoność:** wysoka → poziom Wysoki — nowe zapytania do Spotify i reguła dopasowania z trybem awaryjnym, z wieloma przypadkami brzegowymi
-**Zależy od:** F03 · **Źródło:** brief (Ekran 4), prototyp E4, A1, A3, A13, DEC-8, R4, R5
+**Zależy od:** F03 · **Źródło:** brief (Ekran 4), prototyp E4, A1, A3, A13, DEC-8, R4, R5, `docs/plan.md` sekcja 10 P4 (atrybucja, zgoda właściciela 25.11.2026)
 
 ## Do przeczytania
-AGENTS.md · docs/specyfikacja.md: sekcja 6 (Utwór, Propozycja zamiennika), sekcja 8 (decyzja Fazy A nr 3), sekcja 11 (A1, A3, A13), sekcja 12 (R4, R5) · design.md: sekcja 6 (Wiersz utworu), sekcja 13 (Komunikat w treści — ostrzeżenie) · prototyp: #zamiennik/0-3 · docs/plan.md: część F05
+AGENTS.md · docs/specyfikacja.md: sekcja 6 (Utwór, Propozycja zamiennika), sekcja 8 (decyzja Fazy A nr 3), sekcja 11 (A1, A3, A13), sekcja 12 (R4, R5) · design.md: sekcja 6 (Wiersz utworu), sekcja 11 (atrybucja), sekcja 13 (Komunikat w treści — ostrzeżenie) · prototyp: #zamiennik/0-3 · docs/plan.md: część F05
 
 ## Cel
 Użytkownik widzi do 5 dostępnych wersji niedostępnego utworu i może świadomie wybrać jedną, porównując album i rok.
@@ -14,6 +14,7 @@ Użytkownik widzi do 5 dostępnych wersji niedostępnego utworu i może świadom
 3. Gdy takich nie ma: ten sam tytuł, inni wykonawcy, z ostrzeżeniem „Nie znaleźliśmy innych wersji tego wykonawcy. Pokazujemy dostępne utwory o tym samym tytule innych wykonawców.”
 4. Użytkownik wybiera jeden wiersz (kliknięcie albo klawiatura); żaden nie jest zaznaczony domyślnie (A1). „Zapisz” jest nieaktywny bez wyboru, z podpowiedzią „Wybierz jedną wersję, aby zapisać.”
 5. „Anuluj” i ścieżka nawigacji wracają do ekranu, z którego przyszedł użytkownik, bez zmian.
+6. Atrybucja: przy każdej wersji jest link do tego utworu w Spotify z etykietą „PLAY ON SPOTIFY”, otwierany w nowej karcie, a w stopce E4 jest logo Spotify ze wspólnego elementu z F03. Etykieta zostaje po angielsku, bo wytyczne Spotify dopuszczają tylko „OPEN SPOTIFY”, „PLAY ON SPOTIFY” i „LISTEN ON SPOTIFY” — to nazwany wyjątek od A9 (`docs/plan.md`, 2.12 i sekcja 10, P4).
 
 ## Dane
 Czyta Utwór (niedostępny) i wyniki wyszukiwania; tworzy w pamięci Propozycje zamiennika z trybem dopasowania „ten sam wykonawca” / „inny wykonawca”. Nic nie zapisuje. Tylko utwory dostępne w kraju konta (A1).
@@ -24,6 +25,7 @@ Czyta Utwór (niedostępny) i wyniki wyszukiwania; tworzy w pamięci Propozycje 
 - F05-KA3 [test]: Gdy wśród wyników jest sam niedostępny utwór albo inna niedostępna wersja, to nie trafia na listę.
 - F05-KA4 [test]: Gdy tytuł niedostępnego to „Ostatni deszcz - Remastered 2011”, to wersja „Ostatni deszcz (Live)” tego wykonawcy jest dopasowana, a „Ostatni deszczyk” nie (A3).
 - F05-KA5 [test]: Gdy nie ma żadnej wersji, to E4 pokazuje „Nie znaleźliśmy dostępnych wersji tego utworu.”, „Zapisz” jest niedostępny, a „Wróć” prowadzi do ekranu, z którego przyszedł użytkownik.
+- F05-KA6 [test]: Gdy E4 pokazuje wersje, to każdy wiersz ma link do adresu tego utworu w Spotify z etykietą „PLAY ON SPOTIFY” otwierany w nowej karcie, a w stopce E4 jest logo Spotify (atrybucja — `docs/plan.md`, 2.12 i P4).
 
 ## Przypadki brzegowe i błędy
 - Kilku wykonawców: za tego samego uznajemy, gdy zgadza się pierwszy wykonawca (A3).
@@ -44,3 +46,4 @@ Zapis wybranej wersji (F06), odsłuch (F07), informacja dla Polubionych (F09).
 2. Otwórz E4 dla Treningu, pozycja 7, i sprawdź komunikat o innych wykonawcach.
 3. Sprawdź, czy „Zapisz” jest nieaktywny przed wyborem i aktywny po wyborze wersji.
 4. Kliknij „Anuluj” i sprawdź, czy wracasz na Poranek.
+5. Kliknij „PLAY ON SPOTIFY” przy jednej z wersji i sprawdź, czy otwiera się ten utwór w Spotify w nowej karcie.

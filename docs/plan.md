@@ -22,7 +22,7 @@ Sprawdzałem: kompletność, spójność wewnętrzną, zgodność kart ze specyf
 | P3 | Ekrany i ścieżki (sekcja 5) | PASS | E0–E4 zgodne z kartami i `design.md` sekcja 13. Oba warianty powrotu po zapisie (E2 i E3) opisane spójnie. |
 | P4 | Model danych (sekcja 6) | PASS | Każde pole ma typ, kategorię i właściciela. Pola, których Spotify już nie zwraca, nie są w modelu — poza jednym skutkiem ubocznym, patrz P12. |
 | P5 | Ochrona danych, niezmienniki (sekcja 7) | PASS | Poziom P0 uzasadniony, N1–N6 i N2a mają konkretne testy. Bramka prawdziwych danych jest wykonalna w całości. |
-| P6 | Wymagania ogólne i `design.md` (sekcja 9) | WARNING | Wymagania są spójne, ale **atrybucja Spotify nie ma gospodarza**: sekcja 9 i `design.md` sekcja 11 jej wymagają, a żadna karta nie ma na nią kryterium akceptacji (szczegóły 2.12, pytanie P4). |
+| P6 | Wymagania ogólne i `design.md` (sekcja 9) | WARNING (rozstrzygnięte 25.11.2026: F03-KA8 i F05-KA6) | Wymagania są spójne, ale **atrybucja Spotify nie ma gospodarza**: sekcja 9 i `design.md` sekcja 11 jej wymagają, a żadna karta nie ma na nią kryterium akceptacji (szczegóły 2.12, pytanie P4). |
 | P7 | Karty F00–F09 (sekcja 10, `docs/funkcje/`) | WARNING | Wszystkie karty mają cel, zachowanie, dane, kryteria, przypadki brzegowe, ochronę danych, „Poza zakresem” i „Do przeczytania”. Jedno kryterium niewykonalne (F06-KA1, pytanie P1); jedno zmienia oczekiwaną wartość w trakcie budowy (F02-KA1, patrz P9). |
 | P8 | Decyzje i założenia (sekcja 11) | PASS | DEC-1–DEC-19 mają datę, źródło i wskazanie, co zmieniają. A1–A19 zaakceptowane. Łańcuch DEC-4 → DEC-10 → DEC-17 i DEC-13 → DEC-14 jest czytelny. |
 | P9 | Testy, których oczekiwany wynik się zmienia | WARNING | F02-KA1 oczekuje licznika 12, a „po F09 ten test oczekuje 14”. `AGENTS.md` zabrania zmieniania oczekiwanego wyniku istniejącego testu. Zmiana jest z góry dopuszczona w karcie, więc to nie sprzeczność, ale żeby nie wyglądała na obejście reguły, plan liczy oczekiwaną wartość z danych startowych, a nie z liczby wpisanej w test (sekcja 8). |
@@ -182,9 +182,9 @@ Narzędzia: Vite (praca lokalna i build), Vitest (testy, `npm test`). Oba bez ko
 | F02 | Playlisty i licznik | MVP-1 | **gotowa do budowy** | wykrywanie przez `is_playable` z `market` (D3, D4); zakaz zapytań o pojedyncze utwory (D11); `fields` i `limit=50`; obsługa 429 z `Retry-After` |
 | F03 | Playlista i lista niedostępnych | MVP-1 | **gotowa do budowy** | bez zmian; cudza playlista nie zwraca liczby utworów, co samo spełnia F03-KA2 |
 | F05 | Wyszukiwanie zamienników | MVP-1 | **gotowa do budowy** | `limit=10`, do 3 stron, drugie zapytanie jako tryb awaryjny (D5, D6) |
-| F06 | Zapis zamiany | MVP-1 | **gotowa do budowy po zgodzie na DEC-20** | kolejność dodaj→usuń (D7); `snapshot_id` dla A5 (D9); powtórzony utwór — wszystkie wystąpienia naraz (D8) |
+| F06 | Zapis zamiany | MVP-1 | **gotowa do budowy** (DEC-20 zatwierdzona, zmiany wpisane do specyfikacji i kart) | kolejność dodaj→usuń (D7); `snapshot_id` dla A5 (D9); powtórzony utwór — wszystkie wystąpienia naraz (D8) |
 | F07 | Odsłuch w aplikacji | MVP-2 | **gotowa do budowy** | R8 na TAK: Premium, `streaming`, bez e-maila; test N3 musi dopuszczać domeny Spotify (2.7); P3 do sprawdzenia ręcznie |
-| F08 | Publikacja i dostęp | MVP-2 | **gotowa do budowy** | dwa adresy powrotu (D13); 403 dla konta spoza listy potwierdza F08-KA3; atrybucja — P4 |
+| F08 | Publikacja i dostęp | MVP-2 | **gotowa do budowy** | dwa adresy powrotu (D13); 403 dla konta spoza listy potwierdza F08-KA3; atrybucja ma gospodarza w F03 i F05 (P4 zamknięte) |
 | F09 | Polubione utwory | MVP-2 | **gotowa do budowy** | `/me/library` z `uris` (D16); A17 rozstrzygnięte na NIE — informacja zostaje na stałe |
 
 ---
@@ -231,7 +231,7 @@ Trail-code jest w repozytorium (`.trail/`), więc wnioski z tej sesji zapiszemy 
 **Zadania właściciela przed F02:**
 1. `npm test` — sesja F01 nie miała dostępu do powłoki na komputerze właściciela ani do sieci, więc testy uruchamia właściciel. Oczekiwane: wszystkie przechodzą, w tym 2 nowe pliki F01.
 2. Sprawdzenie ręczne z karty F01 (4 kroki), w tym logowanie na prawdziwym koncie po zadaniu 4 z sekcji 13 specyfikacji — adres powrotu `http://127.0.0.1:5173/`, identyfikator aplikacji w `.env`.
-3. Zatwierdzić decyzje z sesji F01 (D18, D19, D20p w 2.14) oraz — nadal otwarte — zmiany wypisane w sekcji 10 (DEC-20, A7, N2, N4, F03-KA4, F06-KA1, F06-KA10).
+3. Zrobione 25.11.2026: decyzje z sesji F01 (D18, D19, D20p w 2.14) zatwierdzone, a sekcja 10 zamknięta — P1 była już wpisana do specyfikacji i kart, P2 i P4 rozstrzygnięte, P3 odłożone do F07.
 4. Pamiętać o D17: uprawnienia nadaje Spotify tylko przy logowaniu, więc po karcie F07 (`streaming`) i F09 (`user-library-*`) trzeba się wylogować i zalogować ponownie.
 
 **Następna karta: F02 Playlisty i licznik niedostępnych.** Z F01 dostaje gotową sesję (`kontoWSesji()` z krajem konta potrzebnym do `market`, D3) i działające odnawianie tokenu.
@@ -243,7 +243,9 @@ Trail-code jest w repozytorium (`.trail/`), więc wnioski z tej sesji zapiszemy 
 ### P1 · ROZSTRZYGNIĘTE 23.11.2026 — powtórzony niedostępny utwór
 Właściciel wybrał wariant **(a)**: jedno kliknięcie „Zamień” wstawia wybraną wersję na **wszystkie** pozycje, na których ten sam niedostępny utwór stoi na tej playliście. Odrzucone: (b) trzeci krok przywracający usunięty utwór, (c) powtórzone utwory poza zakresem MVP.
 
-Zgodnie z `AGENTS.md` nie zmieniam specyfikacji ani kart sam. Poniżej dokładne brzmienie do zatwierdzenia — **sześć miejsc w trzech plikach**. Powiedz „tak” i wprowadzam je, albo popraw brzmienie.
+**ZAMKNIĘTE 25.11.2026.** Właściciel potwierdził zgodę, a sprawdzenie plików pokazało, że wszystkie sześć zmian było **już wpisanych**: DEC-20 (specyfikacja, sekcja 11), A7 w nowym brzmieniu, N2 i N4 w nowym brzmieniu (specyfikacja sekcja 7 oraz `AGENTS.md`), F03-KA4, F06-KA1 i nowe F06-KA10. Nic nie zostało do przepisania; brzmienie niżej zostaje jako zapis tego, co zostało wpisane.
+
+Zgodnie z `AGENTS.md` nie zmieniam specyfikacji ani kart sam. Poniżej dokładne brzmienie — **sześć miejsc w trzech plikach**.
 
 **1. `docs/specyfikacja.md`, sekcja 11 — nowa decyzja**
 > DEC-20 · 23.11.2026: Zamiana obejmuje wszystkie wystąpienia tego samego niedostępnego utworu na tej samej playliście; jedno kliknięcie „Zamień” wstawia wybraną wersję na każdą z tych pozycji — źródło: odpowiedź właściciela na pytanie P1 z Fazy A (wariant a). Powód: Spotify usuwa utwór z playlisty tylko po adresie, nie po numerze pozycji, więc usunięcie jednego z dwóch identycznych utworów nie jest możliwe (`docs/plan.md`, 2.4). Zmienia A7, N2, N4, F03-KA4 i F06-KA1. Odrzucone: (b) trzeci krok przywracający usunięty utwór — ryzyko utraty drugiego wystąpienia; (c) powtórzone utwory poza zakresem MVP.
@@ -269,13 +271,19 @@ Licznik na E1 zostaje 12 — liczy pozycje, nie wiersze, więc F02-KA1 bez zmian
 >
 > F06-KA10 [test]: Gdy użytkownik zamieni powtórzony utwór na Podróżach, to licznik spada z 12 do 10, a z E3 znika jeden wiersz (N4, DEC-20).
 
-### P2 · Nazwa aplikacji i wytyczne marki Spotify (DEC-12, R9)
+### P2 · ROZSTRZYGNIĘTE 25.11.2026 — nazwa aplikacji i wytyczne marki Spotify (DEC-12, R9)
+**Decyzja właściciela:** nazwa „Spotify tools” **zostaje**, ryzyko R9 przyjęte świadomie. Dotyczy to także adresu publicznego z F08. Ograniczenia zostają bez zmian: dopisek A16 na E0 i w stopce każdego ekranu, własne logo i własny odcień zieleni (DEC-18 punkt 4). Specyfikacja (sekcja 9, DEC-12, R9) już to odzwierciedla — dopisane tylko potwierdzenie daty.
+
 Aktualne wytyczne Spotify mówią wprost, że nazwa aplikacji nie może zawierać słowa „Spotify” ani używać znaków towarowych Spotify w nazwie produktu czy witryny (źródło w 2.12). DEC-12 zostawia nazwę „Spotify tools” i przyjmuje ryzyko, ale wtedy ryzyko było ogólne, a teraz jest to konkretna, nazwana reguła. Skutek dotyczy też adresu publicznego z F08 (nazwa w adresie `*.vercel.app`). Zostawiamy nazwę i przyjmujemy ryzyko świadomie, czy zmieniamy ją przed F08? Dopisek „Nieoficjalne narzędzie, niezwiązane ze Spotify” (A16) i własny odcień zieleni (DEC-18) ograniczają ryzyko, ale nie usuwają niezgodności samej nazwy. Decyzja jest Twoja — ja tylko zgłaszam, co mówi dokumentacja.
 
-### P3 · NIEBLOKUJĄCE — odsłuch a muzyka na innym urządzeniu (R8)
+### P3 · ODŁOŻONE 25.11.2026 do karty F07 — odsłuch a muzyka na innym urządzeniu (R8)
+**Decyzja właściciela:** niech poczeka. Pytanie wraca przy budowie F07; do tego czasu nic z niego nie wynika dla F02–F06.
+
 Dokumentacja nie mówi, co się stanie, gdy klikniesz ▶ w aplikacji, a na telefonie gra muzyka. Odtwarzacz w przeglądarce jest nowym urządzeniem Spotify Connect, więc najprawdopodobniej przejmie odtwarzanie i muzyka na telefonie zamilknie. Na atrapie tego nie sprawdzę. Zgoda, żeby zbudować F07 z informacją na E4 w stylu „Odsłuch przeniesie odtwarzanie do tej karty przeglądarki”, a Ty sprawdzisz to w F07-KA7 na swoim koncie i wtedy ustalimy ostateczny tekst?
 
-### P4 · NIEBLOKUJĄCE — atrybucja Spotify nie ma swojej karty
+### P4 · ROZSTRZYGNIĘTE 25.11.2026 — atrybucja Spotify nie ma swojej karty
+**Decyzja właściciela:** tak, wariant z propozycji. Wpisane 25.11.2026: **F03-KA8** (pełne logo Spotify w stopce E2 i E3, co najmniej 70 px, wspólny element stopki) i **F05-KA6** (link „PLAY ON SPOTIFY” przy każdej wersji na E4, otwierany w nowej karcie, plus logo w stopce E4). Etykieta linku po angielsku to **nazwany wyjątek od A9** — dopisany do specyfikacji, sekcja 9. Karta F08 nie dostaje własnego kryterium: publikuje ekrany, które atrybucję już mają.
+
 Sekcja 9 specyfikacji i `design.md` sekcja 11 wymagają logo Spotify przy treściach ze Spotify i linku „Otwórz w Spotify”, a wytyczne są konkretne: pełne logo (znak plus napis), nie mniejsze niż 70 px, zielone tylko na czarnym lub białym tle, i jedna z etykiet „OPEN SPOTIFY” / „PLAY ON SPOTIFY” / „LISTEN ON SPOTIFY” — czyli po angielsku, choć interfejs jest polski (A9). Żadna karta nie ma na to kryterium akceptacji. Proponuję: logo Spotify w stopce każdego ekranu z metadanymi (dochodzi do F03) i link „Otwórz w Spotify” przy każdej wersji na E4 (dochodzi do F05), z angielską etykietą zgodnie z wytycznymi. Dopisujemy te dwa kryteria do kart F03 i F05, czy wolisz inne rozwiązanie?
 
 ### Czego nie pytam, bo Faza A rozstrzygnęła
@@ -283,4 +291,4 @@ R1 (wykrywanie niedostępnych) — TAK, przez `is_playable` z `market`. R8 (ods�
 
 ---
 
-**Kodu nie piszę (polecenie Fazy A). Po zgodzie na zmiany z sekcji 10 ruszamy od karty F00.**
+**Stan sekcji 10 na 25.11.2026: P1, P2 i P4 zamknięte, P3 odłożone do F07. Nic z tej sekcji nie blokuje już budowy.**
