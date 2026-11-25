@@ -14,7 +14,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 |---|---|---|---|---|
 | F00 | Fundament i zabezpieczenia | MVP-1 | gotowa | — |
 | F01 | Logowanie i wylogowanie przez Spotify | MVP-1 | gotowa | — |
-| F02 | Playlisty i licznik niedostępnych | MVP-1 | do zrobienia | — |
+| F02 | Playlisty i licznik niedostępnych | MVP-1 | gotowa | — |
 | F03 | Playlista i lista utworów niedostępnych | MVP-1 | do zrobienia | — |
 | F04 | Lista utworów niedostępnych | — | scalona z F03 (DEC-5) | — |
 | F05 | Wyszukiwanie zamienników | MVP-1 | do zrobienia | — |
@@ -28,6 +28,8 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 - F00: odcień akcentu wybrany przez właściciela 25.11.2026 (DEC-18 punkt 4): miętowy `#3fe0b0`, hover `#2ec79a`.
 - F01: nazwa konta, kraj i rodzaj konta nie są zapisywane w pamięci przeglądarki — zostają tylko w pamięci modułu i po odświeżeniu strony są czytane ponownie ze Spotify (`docs/plan.md`, D18). W pamięci karty jest wyłącznie token.
 - F01: ekran logowania w trybie atrapy ma dodatkowy wybór konta fikcyjnego (Użytkownik A / Użytkownik B). Bez niego nie da się ręcznie sprawdzić niezmiennika N6 opisanego w karcie F01 (`docs/plan.md`, D19). Poza trybem atrapy tego wyboru nie ma.
+- F02: na ekranie „Playlisty” widać tylko playlisty, które możesz poprawić: własne — prywatne i publiczne — oraz cudze współtworzone. Playlisty obserwowane, których nie możesz edytować, nie pokazują się wcale; specyfikacja (A2) przewidywała dla nich kafelek bez liczby utworów. Decyzja właściciela z 25.11.2026, `docs/plan.md` 2.16. Licznik się przez to nie zmienia — tych playlist i wcześniej nie liczył.
+- F02: licznik obejmuje na razie tylko playlisty. Polubione utwory dochodzą do niego w karcie F09 (`docs/plan.md` 2.16).
 - F01: gdy w `.env` nie ma `VITE_SPOTIFY_CLIENT_ID`, przycisk logowania prowadzi na stronę Spotify z pustym identyfikatorem i Spotify odpowiada błędem. To ustawienie, nie błąd aplikacji — karta F01 nie opisuje komunikatu dla brakującej konfiguracji.
 
 ## Znane ograniczenia
@@ -38,6 +40,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 - Dopasowanie po tytule może pokazać inny utwór o tym samym tytule; błędną zamianę cofa się w Spotify (R5).
 - Tylko komputer i tryb ciemny; interfejs po polsku.
 - Token w przeglądarce widzi każdy, kto ma dostęp do tego komputera i otwartej karty. Token żyje w pamięci jednej karty przeglądarki: zamknięcie karty albo „Wyloguj” go usuwa, a nowa karta wymaga ponownego logowania.
+- Przy wielu playlistach pierwsze wczytanie po zalogowaniu trwa: aplikacja pyta o utwory każdej Twojej playlisty po 50 pozycji na raz (F02). Postęp widać na ekranie, a przy limicie zapytań Spotify aplikacja czeka tyle, ile każe Spotify, i wczytuje dalej.
 - Prototyp testowały 2 osoby, bez wyniku dla głównego założenia (R3).
 
 ## Bezpieczeństwo i dane
@@ -97,7 +100,9 @@ Testy korzystają wyłącznie z atrapy Spotify. Każde wywołanie sieci poza atr
 
 **Krój Inter** nie jest ładowany z cudzego serwera, żeby nie wysyłać tam adresów IP użytkowników. Jeśli nie masz go w systemie, aplikacja użyje zapasowego kroju bezszeryfowego. Żeby dołożyć Inter lokalnie: `npm i @fontsource/inter` i import w `src/style/app.css`.
 
-**Co jeszcze nie działa po karcie F01:** licznik utworów niedostępnych i wskaźnik wczytywania na ekranie „Playlisty” (F02), ekrany playlisty, listy niedostępnych i wyboru zamiennika (F03, F05, F06), odsłuch (F07), Polubione utwory (F09).
+**Co widać po karcie F02:** ekran „Playlisty” z kafelkami playlist, które możesz poprawić, i przycisk „Utwory niedostępne” z licznikiem. Na danych demonstracyjnych dla Użytkownika A to 5 kafelków i licznik 12.
+
+**Co jeszcze nie działa po karcie F02:** ekrany playlisty, listy niedostępnych i wyboru zamiennika (E2, E3, E4 — karty F03, F05, F06), odsłuch (F07), Polubione utwory (F09). Przycisk „Utwory niedostępne” już liczy, ale prowadzi na razie do ekranu „W budowie”.
 
 ## Dokumentacja
 - Brief, prototyp i testy prototypu: docs/brief.md, prototyp/prototyp_v4.html, docs/wnioski-z-testow.md

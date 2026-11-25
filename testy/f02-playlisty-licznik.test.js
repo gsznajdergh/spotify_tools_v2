@@ -1,0 +1,542 @@
+/**
+ * Karta F02 — playlisty i licznik niedostępnych.
+ *
+ * Kryteria akceptacji w tym pliku: F02-KA1, F02-KA2, F02-KA3, F02-KA4.
+ * F02-KA5 sprawdza się ręcznie na prawdziwym koncie (karta F02, „Jak sprawdzić
+ * ręcznie”, krok 3).
+ *
+ * Liczby nie są wpisane w test: licznik oczekiwany w F02-KA1 wyliczamy z danych
+ * startowych atrapy (docs/plan.md, sekcja 6 i P9). Reguła w `oczekiwanyLicznik`
+ * jest napisana osobno od kodu aplikacji — gdyby test wołał funkcję z
+ * `dostepnosc.js`, sprawdzałby sam siebie.
+ *
+ * Wszystko idzie przez atrapę Spotify; żadne zapytanie nie wychodzi poza nią
+ * (F00-KA4, N3). Czekanie po 429 jest wstrzykiwane, więc testy nie trwają
+ * sekund.
+ */
+
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { wlaczAtrape } from '../src/atrapa/fetch.js';
+import { daneStartowe, niedostepnyUtwor, utwor } from '../src/atrapa/dane-startowe.js';
+import { ustawToken, zapomnijToken } from '../src/spotify/zapytania.js';
+import {
+  LIMIT_STRONY,
+  czyTrwaWczytywanie,
+  market,
+  wczytajPlaylisty,
+  wczytajPozycje,
+  wczytajWszystko,
+} from '../src/spotify/playlisty.js';
+import {
+  RODZAJ_POZYCJI,
+  czyNiedostepny,
+  licznikNiedostepnych,
+  niedostepnePozycje,
+  rodzajPozycji,
+} from '../src/spotify/dostepnosc.js';
+import { widokE1, liczbaUtworow, odmianaPlaylist } from '../src/widoki/e1.js';
+
+const TOKEN = 'atrapa-token-dostepu';
+
+let atrapa;
+/** Czekanie po 429 — w testach bez prawdziwej zwłoki (F02-KA4). */
+let odczekaj;
+
+function wlacz(dane = daneStartowe(), uzytkownik = 'uzytkownik-a') {
+  atrapa = wlaczAtrape({ uzytkownik, dane });
+  return dane;
+}
+
+/**
+ * Licznik wyliczony z surowych danych atrapy, regułą z karty F02:
+ * pozycje z utworem niedostępnym na playlistach, które użytkownik może
+ * edytować, bez plików lokalnych i odcinków podcastów (A2, A8).
+ *
+ * Po karcie F09 do licznika wejdą także Polubione utwory i ta sama reguła
+ * obejmie `dane.polubione` — wtedy wynik urośnie z 12 na 14 bez podmieniania
+ * oczekiwanej liczby w teście (F09-KA1).
+ */
+function oczekiwanyLicznik(dane, uzytkownik = 'uzytkownik-a') {
+  let licznik = 0;
+  for (const id of dane.biblioteka[uzytkownik] ?? []) {
+    const playlista = dane.playlisty.find((p) => p.id === id);
+    const mozliwaEdycja = playlista.owner.id === uzytkownik || playlista.collaborative === true;
+    if (!mozliwaEdycja) continue;
+    for (const pozycja of playlista._pozycje) {
+      if (pozycja.is_local === true) continue;
+      if (pozycja.track?.type === 'episode') continue;
+      if (pozycja.track?.is_playable === false) licznik += 1;
+    }
+  }
+  return licznik;
+}
+
+/** Zapytania o pozycje playlist, które atrapa obsłużyła. */
+function zapytaniaOPozycje() {
+  return atrapa.zapytania.filter((z) => z.sciezka.endsWith('/items') && z.metoda === 'GET');
+}
+
+beforeEach(() => {
+  odczekaj = vi.fn(async () => {});
+  ustawToken(TOKEN);
+});
+
+afterEach(() => {
+  atrapa?.wylacz();
+  atrapa = null;
+  zapomnijToken();
+});
+
+// ---------------------------------------------------------------------------
+
+describe('F02-KA1 · licznik na danych startowych z F00', () => {
+  it('liczy pozycje niedostępne z playlist do edycji', async () => {
+    const dane = wlacz();
+    const wynik = await wczytajWszystko({ odczekaj });
+
+    expect(wynik.blad).toBeNull();
+    expect(wynik.licznik).toBe(oczekiwanyLicznik(dane));
+    expect(wynik.licznik).toBeGreaterThan(0);
+  });
+
+  it('powtórzony utwór liczy się tyle razy, ile razy stoi na playliście (DEC-20)', async () => {
+    wlacz();
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+
+    const podroze = playlisty.find((p) => p.id === 'pl-podroze');
+    const niedostepne = niedostepnePozycje(podroze);
+    const adresy = new Set(niedostepne.map((p) => p.utwor.adres));
+
+    // Dwie pozycje, jeden utwór: licznik na E1 liczy pozycje, E3 pokaże jeden
+    // wiersz (F03-KA4).
+    expect(niedostepne).toHaveLength(2);
+    expect(adresy.size).toBe(1);
+    expect(niedostepne.map((p) => p.numer)).toEqual([15, 25]);
+    expect(licznik).toBe(licznikNiedostepnych(playlisty));
+  });
+
+  it('E1 pokazuje tylko playlisty do edycji; cudzej obserwowanej nie ma wcale', async () => {
+    // Decyzja właściciela z 25.11.2026 (docs/plan.md 2.16) zastępuje
+    // pokazywanie cudzych playlist z dopiskiem z A2.
+    const dane = wlacz();
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+
+    expect(playlisty.every((p) => p.mozliwaEdycja)).toBe(true);
+    expect(playlisty.some((p) => p.id === dane.obserwowanaId)).toBe(false);
+    // Nie pytamy o jej utwory — i tak nie da się ich odczytać (A2, N5).
+    expect(zapytaniaOPozycje().some((z) => z.sciezka.includes(dane.obserwowanaId))).toBe(false);
+
+    const html = widokE1({ playlisty, licznik });
+    expect(html).not.toContain('Playlista innej osoby');
+    expect((html.match(/data-playlista="/g) ?? [])).toHaveLength(playlisty.length);
+  });
+
+  it('własna playlista publiczna zostaje na E1 — publiczna też jest do edycji', async () => {
+    const dane = daneStartowe();
+    // Ta sama playlista, tylko udostępniona publicznie: właściciel się nie zmienia.
+    dane.playlisty.find((p) => p.id === 'pl-poranek').public = true;
+    wlacz(dane);
+
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+    const poranek = playlisty.find((p) => p.id === 'pl-poranek');
+
+    expect(poranek).toBeDefined();
+    expect(poranek.mozliwaEdycja).toBe(true);
+    expect(niedostepnePozycje(poranek).length).toBeGreaterThan(0);
+    expect(licznik).toBe(oczekiwanyLicznik(dane));
+  });
+
+  it('cudza playlista współtworzona zostaje na E1 — da się ją poprawić (A2, D10)', async () => {
+    const dane = daneStartowe();
+    const cudza = dane.playlisty.find((p) => p.id === dane.obserwowanaId);
+    cudza.collaborative = true;
+    cudza.tracks = { total: 0 };
+    cudza._utworyDoOdczytu = true;
+    wlacz(dane);
+
+    const { playlisty } = await wczytajWszystko({ odczekaj });
+    expect(playlisty.some((p) => p.id === dane.obserwowanaId)).toBe(true);
+  });
+
+  it('postęp liczy tylko playlisty do edycji', async () => {
+    const dane = wlacz();
+    const doEdycji = (dane.biblioteka['uzytkownik-a'] ?? [])
+      .map((id) => dane.playlisty.find((p) => p.id === id))
+      .filter((p) => p.owner.id === 'uzytkownik-a' || p.collaborative === true);
+
+    const kroki = [];
+    await wczytajWszystko({ odczekaj, naPostep: (p) => kroki.push(p) });
+
+    expect(kroki.at(-1).wszystkie).toBe(doEdycji.length);
+    expect(kroki.at(-1).sprawdzone).toBe(doEdycji.length);
+  });
+
+  it('przycisk na E1 pokazuje licznik, a jego dostępna nazwa zawiera liczbę', async () => {
+    wlacz();
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+    const html = widokE1({ playlisty, licznik });
+
+    expect(html).toContain('Utwory niedostępne');
+    expect(html).toContain(`aria-label="Utwory niedostępne: ${licznik}"`);
+    expect(html).toContain(`<span class="licznik" aria-hidden="true">${licznik}</span>`);
+  });
+
+  it('każdy odczyt utworów podaje market z kraju konta i obcina pola (D3, D11)', async () => {
+    wlacz();
+    const { konto } = await wczytajWszystko({ odczekaj });
+
+    expect(market(konto)).toBe(konto.kraj);
+    expect(zapytaniaOPozycje().length).toBeGreaterThan(0);
+    for (const zapytanie of zapytaniaOPozycje()) {
+      expect(zapytanie.parametry.market).toBe(konto.kraj);
+      expect(zapytanie.parametry.fields).toContain('is_playable');
+      expect(Number(zapytanie.parametry.limit)).toBe(LIMIT_STRONY);
+    }
+  });
+
+  it('nie pyta o pojedyncze utwory — wszystko bierze z odpowiedzi playlisty (D11)', async () => {
+    wlacz();
+    await wczytajWszystko({ odczekaj });
+
+    for (const zapytanie of atrapa.zapytania) {
+      expect(zapytanie.sciezka).not.toMatch(/^\/v1\/tracks/);
+      expect(zapytanie.sciezka).not.toMatch(/^\/v1\/albums/);
+    }
+    expect(atrapa.odrzuconeAdresy).toEqual([]);
+  });
+
+  it('wskaźnik postępu liczy playlisty i dochodzi do końca (A6, D12)', async () => {
+    wlacz();
+    const kroki = [];
+    const { playlisty } = await wczytajWszystko({
+      odczekaj,
+      naPostep: ({ sprawdzone, wszystkie }) => { kroki.push({ sprawdzone, wszystkie }); },
+    });
+
+    expect(kroki.length).toBeGreaterThan(1);
+    for (const krok of kroki) expect(krok.wszystkie).toBe(playlisty.length);
+    expect(kroki.at(-1).sprawdzone).toBe(playlisty.length);
+    // Postęp tylko rośnie.
+    for (let nr = 1; nr < kroki.length; nr += 1) {
+      expect(kroki[nr].sprawdzone).toBeGreaterThanOrEqual(kroki[nr - 1].sprawdzone);
+    }
+  });
+
+  it('postęp na E1 brzmi „Sprawdzono X z Y playlist” i ma pasek', () => {
+    const html = widokE1({ playlisty: [], wczytywanie: { sprawdzone: 12, wszystkie: 40 } });
+    expect(html).toContain('Sprawdzono 12 z 40 playlist');
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('aria-valuenow="12"');
+    expect(html).toContain('aria-valuemax="40"');
+    expect(odmianaPlaylist(1)).toBe('playlisty');
+    expect(odmianaPlaylist(40)).toBe('playlist');
+  });
+
+  it('E1 ma ścieżkę nawigacji „Playlisty” (karta F02 punkt 2, W2)', () => {
+    const html = widokE1({ playlisty: [] });
+    expect(html).toContain('aria-label="Ścieżka nawigacji"');
+    expect(html).toContain('aria-current="page"');
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe('F02-KA2 · playlista z 501 utworami (stronicowanie)', () => {
+  const ILE = 501;
+
+  function daneZDuzaPlaylista() {
+    const dane = daneStartowe();
+    const pozycje = [];
+    for (let numer = 1; numer <= ILE; numer += 1) {
+      const track = numer === ILE
+        ? niedostepnyUtwor('zimna-woda')
+        : utwor({
+          id: `tr-duza-${numer}`,
+          tytul: `Pozycja ${numer}`,
+          wykonawcy: ['Ola Wrona'],
+          album: 'Okna',
+          rok: 2011,
+          dostepny: true,
+        });
+      pozycje.push({ added_at: '2026-03-01T09:00:00Z', is_local: false, track });
+    }
+
+    dane.playlisty.push({
+      id: 'pl-duza',
+      name: 'Duża playlista',
+      owner: { id: 'uzytkownik-a', display_name: 'Użytkownik A' },
+      collaborative: false,
+      public: false,
+      snapshot_id: 'v-pl-duza-0001',
+      tracks: { total: ILE },
+      _pozycje: pozycje,
+      _utworyDoOdczytu: true,
+    });
+    // Tylko ta playlista w bibliotece — test sprawdza samo stronicowanie.
+    dane.biblioteka['uzytkownik-a'] = ['pl-duza'];
+    return dane;
+  }
+
+  it('wczytuje wszystkie 501 pozycji i liczy niedostępną na pozycji 501', async () => {
+    const dane = wlacz(daneZDuzaPlaylista());
+    const wynik = await wczytajWszystko({ odczekaj });
+
+    const duza = wynik.playlisty.find((p) => p.id === 'pl-duza');
+    expect(duza.pozycje).toHaveLength(ILE);
+    expect(duza.pozycje.at(-1).numer).toBe(ILE);
+    expect(duza.pozycje.at(-1).utwor.dostepny).toBe(false);
+
+    const niedostepne = niedostepnePozycje(duza);
+    expect(niedostepne.map((p) => p.numer)).toEqual([ILE]);
+    expect(wynik.licznik).toBe(oczekiwanyLicznik(dane));
+    expect(wynik.licznik).toBe(1);
+  });
+
+  it('bierze kolejne strony po 50, a nie jedną wielką', async () => {
+    wlacz(daneZDuzaPlaylista());
+    await wczytajPozycje('pl-duza', { konto: { kraj: 'PL' }, odczekaj });
+
+    const strony = zapytaniaOPozycje();
+    expect(strony).toHaveLength(Math.ceil(ILE / LIMIT_STRONY));
+    expect(strony.map((z) => Number(z.parametry.offset))).toEqual(
+      strony.map((_, nr) => nr * LIMIT_STRONY),
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe('F02-KA3 · konto bez playlist', () => {
+  it('licznik 0 i stan pusty „Nie masz jeszcze playlist.”', async () => {
+    const dane = daneStartowe();
+    dane.biblioteka['uzytkownik-a'] = [];
+    wlacz(dane);
+
+    const wynik = await wczytajWszystko({ odczekaj });
+    expect(wynik.playlisty).toEqual([]);
+    expect(wynik.licznik).toBe(0);
+    expect(wynik.blad).toBeNull();
+
+    const html = widokE1({ playlisty: wynik.playlisty, licznik: wynik.licznik });
+    expect(html).toContain('Nie masz jeszcze playlist.');
+    expect(html).toContain('aria-label="Utwory niedostępne: 0"');
+  });
+
+  it('w trakcie wczytywania stan pusty się nie pokazuje — są skeletony', () => {
+    const html = widokE1({ playlisty: [], wczytywanie: { sprawdzone: 0, wszystkie: 0 } });
+    expect(html).not.toContain('Nie masz jeszcze playlist.');
+    expect(html).toContain('karta--szkielet');
+    expect(html).toContain('skeleton');
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe('F02-KA4 · za dużo zapytań (429)', () => {
+  it('czeka wskazany czas i wczytuje dalej', async () => {
+    const dane = wlacz();
+    atrapa.scenariusz('za-duzo-zapytan', { razy: 1, playlista: 'pl-poranek' });
+
+    const wynik = await wczytajWszystko({ odczekaj });
+
+    expect(wynik.blad).toBeNull();
+    expect(wynik.licznik).toBe(oczekiwanyLicznik(dane));
+    // Atrapa odpowiada nagłówkiem „retry-after: 3” — czekamy dokładnie tyle.
+    expect(odczekaj).toHaveBeenCalledWith(3000);
+  });
+
+  it('po 3 nieudanych próbach dla tej samej playlisty pokazuje komunikat z „Spróbuj ponownie”', async () => {
+    wlacz();
+    atrapa.scenariusz('za-duzo-zapytan', { razy: 3, playlista: 'pl-poranek' });
+
+    const wynik = await wczytajWszystko({ odczekaj });
+
+    expect(wynik.blad).not.toBeNull();
+    expect(wynik.blad.ponowienie).toBe(true);
+    // Trzy próby tego samego zapytania: pierwsza i dwa ponowienia.
+    const proby = zapytaniaOPozycje().filter((z) => z.sciezka.includes('pl-poranek'));
+    expect(proby).toHaveLength(3);
+
+    const html = widokE1({ playlisty: wynik.playlisty, licznik: wynik.licznik, blad: wynik.blad });
+    expect(html).toContain('Spróbuj ponownie');
+    expect(html).toContain('komunikat--blad');
+    expect(html).toContain('role="alert"');
+  });
+
+  it('playlisty wczytane przed błędem zostają', async () => {
+    wlacz();
+    atrapa.scenariusz('za-duzo-zapytan', { razy: 3, playlista: 'pl-poranek' });
+
+    const wynik = await wczytajWszystko({ odczekaj });
+
+    expect(wynik.playlisty.length).toBeGreaterThan(0);
+    expect(wynik.playlisty.some((p) => p.wczytana)).toBe(true);
+    expect(wynik.playlisty.some((p) => p.pozycje.length > 0)).toBe(true);
+  });
+
+  it('komunikat błędu nie zawiera nazw playlist ani utworów (ochrona danych P0)', async () => {
+    const dane = wlacz();
+    atrapa.scenariusz('za-duzo-zapytan', { razy: 3, playlista: 'pl-poranek' });
+
+    const wynik = await wczytajWszystko({ odczekaj });
+
+    const nazwy = dane.playlisty.map((p) => p.name);
+    for (const nazwa of nazwy) expect(wynik.blad.komunikat).not.toContain(nazwa);
+    expect(wynik.blad.komunikat).not.toContain(TOKEN);
+    expect(wynik.blad.komunikat).not.toContain('429');
+  });
+
+  it('wyczerpany przydział zapytań przerywa wczytywanie z komunikatem', async () => {
+    wlacz();
+    atrapa.scenariusz('przydzial-wyczerpany', { playlista: 'pl-poranek' });
+
+    const wynik = await wczytajWszystko({ odczekaj });
+
+    expect(wynik.blad).not.toBeNull();
+    expect(wynik.blad.komunikat).toContain('limit zapytań');
+    // Przy wyczerpanym przydziale ponawianie nic nie da (docs/plan.md 2.6).
+    const proby = zapytaniaOPozycje().filter((z) => z.sciezka.includes('pl-poranek'));
+    expect(proby).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe('F02 · przypadki brzegowe z karty', () => {
+  it('brak połączenia: komunikat z sekcji 9 i „Spróbuj ponownie”', async () => {
+    wlacz();
+    atrapa.scenariusz('brak-polaczenia', { playlista: 'pl-poranek' });
+
+    const wynik = await wczytajWszystko({ odczekaj });
+
+    expect(wynik.blad.komunikat).toBe('Brak połączenia ze Spotify. Sprawdź internet i spróbuj ponownie.');
+    expect(wynik.blad.ponowienie).toBe(true);
+    // Nic nie jest zapisywane: żadnego zapytania zmieniającego dane.
+    expect(atrapa.zapisy).toEqual([]);
+  });
+
+  it('playlista bez utworów: kafelek „0 utworów” i licznik bez zmian', async () => {
+    const dane = daneStartowe();
+    dane.playlisty.push({
+      id: 'pl-pusta',
+      name: 'Pusta',
+      owner: { id: 'uzytkownik-a', display_name: 'Użytkownik A' },
+      collaborative: false,
+      public: false,
+      snapshot_id: 'v-pl-pusta-0001',
+      tracks: { total: 0 },
+      _pozycje: [],
+      _utworyDoOdczytu: true,
+    });
+    dane.biblioteka['uzytkownik-a'].push('pl-pusta');
+    wlacz(dane);
+
+    const wynik = await wczytajWszystko({ odczekaj });
+    const pusta = wynik.playlisty.find((p) => p.id === 'pl-pusta');
+
+    expect(pusta.pozycje).toEqual([]);
+    expect(pusta.liczbaUtworow).toBe(0);
+    expect(wynik.licznik).toBe(oczekiwanyLicznik(dane));
+    expect(liczbaUtworow(0)).toBe('0 utworów');
+    expect(widokE1({ playlisty: wynik.playlisty })).toContain('0 utworów');
+  });
+
+  it('plik lokalny nie liczy się do licznika, choć jest niedostępny (A8)', async () => {
+    wlacz();
+    const { playlisty } = await wczytajWszystko({ odczekaj });
+
+    const skupienie = playlisty.find((p) => p.id === 'pl-skupienie');
+    const lokalne = skupienie.pozycje.filter((p) => p.rodzaj === RODZAJ_POZYCJI.PLIK_LOKALNY);
+
+    expect(lokalne).toHaveLength(1);
+    expect(lokalne[0].utwor.dostepny).toBe(false);
+    expect(niedostepnePozycje(skupienie).map((p) => p.numer)).not.toContain(lokalne[0].numer);
+  });
+
+  it('odcinek podcastu nie liczy się do licznika (A8)', () => {
+    const odcinek = {
+      is_local: false,
+      track: { type: 'episode', id: 'ep-1', uri: 'spotify:episode:ep-1', name: 'Odcinek', is_playable: false, artists: [], album: {} },
+    };
+    expect(rodzajPozycji(odcinek)).toBe(RODZAJ_POZYCJI.ODCINEK_PODCASTU);
+    expect(czyNiedostepny(odcinek.track)).toBe(true);
+
+    const playlista = {
+      mozliwaEdycja: true,
+      pozycje: [{ numer: 1, rodzaj: rodzajPozycji(odcinek), utwor: { dostepny: false } }],
+    };
+    expect(licznikNiedostepnych([playlista])).toBe(0);
+  });
+
+  it('utwór bez pola is_playable jest traktowany jako dostępny (D3, D4)', () => {
+    // Pole przychodzi tylko z parametrem „market”. Gdyby go zabrakło, nie
+    // wyszarzamy całej biblioteki — zakładamy dostępność.
+    expect(czyNiedostepny({ id: 'x', name: 'Bez pola' })).toBe(false);
+  });
+
+  it('„Odśwież” w trakcie wczytywania nie uruchamia drugiego wczytywania', async () => {
+    wlacz();
+
+    const pierwsze = wczytajWszystko({ odczekaj });
+    expect(czyTrwaWczytywanie()).toBe(true);
+    const drugie = wczytajWszystko({ odczekaj });
+    expect(drugie).toBe(pierwsze);
+
+    const wynik = await pierwsze;
+    const poPierwszym = atrapa.zapytania.length;
+    expect(czyTrwaWczytywanie()).toBe(false);
+
+    // Dopiero po zakończeniu „Odśwież” wczytuje wszystko ponownie (A6).
+    const powtorka = await wczytajWszystko({ odczekaj });
+    expect(atrapa.zapytania.length).toBe(poPierwszym * 2);
+    expect(powtorka.licznik).toBe(wynik.licznik);
+  });
+
+  it('„Odśwież” jest nieaktywny w trakcie wczytywania', () => {
+    const wTrakcie = widokE1({ playlisty: [], wczytywanie: { sprawdzone: 1, wszystkie: 6 } });
+    const poWczytaniu = widokE1({ playlisty: [] });
+
+    expect(wTrakcie).toMatch(/data-akcja="odswiez"\s+aria-disabled="true"/);
+    expect(poWczytaniu).not.toContain('aria-disabled="true"');
+  });
+
+  it('długa nazwa playlisty ma pełną nazwę w podpowiedzi', () => {
+    const nazwa = 'Bardzo długa nazwa playlisty, która nie zmieści się w kafelku';
+    const html = widokE1({ playlisty: [{ id: 'pl-x', nazwa, liczbaUtworow: 3 }] });
+    expect(html).toContain(`title="${nazwa}"`);
+  });
+
+  it('nazwa playlisty z nawiasami ostrymi nie trafia do HTML jako znaczniki', () => {
+    const html = widokE1({ playlisty: [{ id: 'pl-x', nazwa: '<script>', liczbaUtworow: 1 }] });
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;');
+  });
+
+  it('lista playlist też jest stronicowana (A6)', async () => {
+    const dane = daneStartowe();
+    const idy = [];
+    for (let numer = 1; numer <= 60; numer += 1) {
+      const id = `pl-wiele-${numer}`;
+      idy.push(id);
+      dane.playlisty.push({
+        id,
+        name: `Playlista ${numer}`,
+        owner: { id: 'uzytkownik-a', display_name: 'Użytkownik A' },
+        collaborative: false,
+        public: false,
+        snapshot_id: `v-${id}-0001`,
+        tracks: { total: 0 },
+        _pozycje: [],
+        _utworyDoOdczytu: true,
+      });
+    }
+    dane.biblioteka['uzytkownik-a'] = idy;
+    wlacz(dane);
+
+    const playlisty = await wczytajPlaylisty({ konto: { id: 'uzytkownik-a', kraj: 'PL' }, odczekaj });
+    expect(playlisty).toHaveLength(60);
+
+    const strony = atrapa.zapytania.filter((z) => z.sciezka === '/v1/me/playlists');
+    expect(strony).toHaveLength(2);
+  });
+});

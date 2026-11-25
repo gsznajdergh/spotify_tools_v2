@@ -3,8 +3,10 @@
  *
  * Po karcie F01 ekran E0 naprawdę loguje: przycisk prowadzi na stronę Spotify
  * z listą uprawnień, powrót wymienia kod na token (PKCE), a „Wyloguj” czyści
- * pamięć karty i wraca na E0. Pozostałe ekrany mają na razie zastępczy tekst
- * i dochodzą w kartach F02, F03, F05 i F06.
+ * pamięć karty i wraca na E0. Po karcie F02 E1 wczytuje wszystkie playlisty
+ * i utwory playlist do edycji, pokazuje postęp w trakcie i licznik
+ * niedostępnych na przycisku. Pozostałe ekrany mają na razie zastępczy tekst
+ * i dochodzą w kartach F03, F05 i F06.
  *
  * Tryb atrapy (zmienna VITE_TRYB_ATRAPY=tak) podstawia atrapę Spotify pod
  * `fetch` i nie wychodzi z przeglądarki: zamiast przejścia na stronę Spotify
@@ -12,7 +14,7 @@
  * dokładnie tą samą ścieżką co na produkcji. Konto fikcyjne wybiera się na E0.
  */
 
-import { BladSesji, BladSpotify, zapytaj } from './spotify/zapytania.js';
+import { BladSesji, BladSpotify } from './spotify/zapytania.js';
 import {
   czyZalogowany,
   kontoWSesji,
@@ -26,6 +28,7 @@ import {
   przygotujLogowanie,
   adresPowrotu,
 } from './spotify/logowanie.js';
+import { czyTrwaWczytywanie, wczytajPlaylisty, wczytajWszystko } from './spotify/playlisty.js';
 import { widokE0 } from './widoki/e0.js';
 import { widokE1 } from './widoki/e1.js';
 import { dialogSesjaWygasla, KOMUNIKATY_LOGOWANIA, naglowekKonta, stopka } from './widoki/sesja.js';
@@ -50,26 +53,37 @@ let atrapaUchwyt = null;
 let kontoAtrapy = 'uzytkownik-a';
 
 /**
- * Wczytuje playlisty potrzebne szkieletowi E1.
+ * Sam odczyt listy playlist, bez utworów — tyle, ile potrzebował szkielet
+ * z karty F00 (F00-KA1).
  *
- * To minimalny odczyt na potrzeby F00-KA1. Karta F02 przenosi go do
- * `src/spotify/playlisty.js` i dokłada: parametr `fields`, stronicowanie,
- * `market`, wskaźnik postępu i licznik niedostępnych.
+ * Karta F02 przeniosła odczyt do `src/spotify/playlisty.js` (stronicowanie,
+ * `market`, `fields`, postęp, licznik), ale ta funkcja zostaje jako cienka
+ * nakładka: sprawdzają ją testy F00 i N3, a AGENTS.md zabrania zmieniać
+ * oczekiwany wynik istniejącego testu. Dlatego oddaje PEŁNĄ listę playlist,
+ * z cudzymi obserwowanymi — żywy ekran E1 pokazuje od 25.11.2026 tylko
+ * playlisty do edycji (docs/plan.md 2.16) i chodzi inną drogą:
+ * `wczytajWszystko()`.
  */
 export async function wczytajPlaylistyDoSzkieletu() {
   const konto = await pobierzKonto();
-  const strona = await zapytaj('/me/playlists', { parametry: { limit: 50 } });
-
-  const playlisty = strona.items.map((p) => ({
-    id: p.id,
-    nazwa: p.name,
-    // Cudza playlista obserwowana nie zwraca liczby utworów (A2) — stąd null.
-    liczbaUtworow: p.tracks?.total ?? null,
-    // Jedyne źródło prawdy dla N5 (docs/plan.md, D10).
-    mozliwaEdycja: p.owner?.id === konto.id || p.collaborative === true,
-  }));
-
+  const playlisty = await wczytajPlaylisty({ konto, tylkoDoEdycji: false });
   return { konto, playlisty };
+}
+
+/** Stan ekranu E1 między odrysowaniami (karta F02). */
+const stanE1 = {
+  playlisty: [],
+  licznik: 0,
+  wczytywanie: null,
+  blad: null,
+};
+
+/** Czyści ekran E1 — wywoływane przy wylogowaniu (A10, N6). */
+export function zapomnijStanE1() {
+  stanE1.playlisty = [];
+  stanE1.licznik = 0;
+  stanE1.wczytywanie = null;
+  stanE1.blad = null;
 }
 
 /**
@@ -100,27 +114,7 @@ export async function narysuj(element, adres = '#logowanie') {
   }
 
   if (trasa === '#playlisty') {
-    try {
-      const { konto, playlisty } = await wczytajPlaylistyDoSzkieletu();
-      element.innerHTML = widokE1({ playlisty, konto });
-    } catch (powod) {
-      const opis = opiszBlad(powod);
-      if (opis.sesjaWygasla) {
-        pokazSesjaWygasla(element);
-        return;
-      }
-      element.innerHTML = `
-        ${naglowekKonta(kontoWSesji())}
-        <h1 class="tytul-strony">Playlisty</h1>
-        <div class="komunikat komunikat--blad" role="alert">
-          <span class="komunikat__ikona" aria-hidden="true">!</span>
-          <p class="komunikat__tresc">${opis.komunikat}</p>
-          <button type="button" class="przycisk przycisk--drugorzedny przycisk--maly" data-akcja="odswiez">
-            Spróbuj ponownie
-          </button>
-        </div>
-        ${stopka()}`;
-    }
+    await pokazPlaylisty(element);
     return;
   }
 
@@ -137,7 +131,62 @@ export async function narysuj(element, adres = '#logowanie') {
   }
 
   // Zalogowany, ale adres nie wskazuje żadnego ekranu — idziemy na playlisty.
-  element.innerHTML = widokE1({ playlisty: [], konto: kontoWSesji() });
+  await pokazPlaylisty(element);
+}
+
+/** Rysuje E1 ze stanu, który trzyma `stanE1`. */
+function rysujE1(element) {
+  element.innerHTML = widokE1({
+    playlisty: stanE1.playlisty,
+    konto: kontoWSesji(),
+    licznik: stanE1.licznik,
+    wczytywanie: stanE1.wczytywanie,
+    blad: stanE1.blad,
+  });
+}
+
+/**
+ * E1: wczytuje wszystko i rysuje ekran w trakcie — najpierw postęp i skeletony,
+ * potem kafelki i licznik (karta F02, punkty 1–2).
+ *
+ * Kliknięcie „Odśwież” w trakcie wczytywania nic nie robi: wczytywanie już
+ * trwa, a drugie nie startuje (karta F02, przypadki brzegowe). Pilnują tego
+ * dwa zabezpieczenia — to sprawdzenie i `wczytajWszystko`, które oddaje
+ * wczytywanie już rozpoczęte.
+ */
+export async function pokazPlaylisty(element, { odczekaj } = {}) {
+  if (czyTrwaWczytywanie()) return;
+
+  stanE1.blad = null;
+  stanE1.wczytywanie = { sprawdzone: 0, wszystkie: stanE1.playlisty.length };
+  rysujE1(element);
+
+  try {
+    const wynik = await wczytajWszystko({
+      naPostep: ({ sprawdzone, wszystkie, licznik, playlisty }) => {
+        stanE1.wczytywanie = { sprawdzone, wszystkie };
+        stanE1.licznik = licznik;
+        stanE1.playlisty = playlisty;
+        rysujE1(element);
+      },
+      ...(odczekaj ? { odczekaj } : {}),
+    });
+
+    stanE1.playlisty = wynik.playlisty;
+    stanE1.licznik = wynik.licznik;
+    stanE1.blad = wynik.blad;
+  } catch (powod) {
+    const opis = opiszBlad(powod);
+    if (opis.sesjaWygasla) {
+      stanE1.wczytywanie = null;
+      pokazSesjaWygasla(element);
+      return;
+    }
+    stanE1.blad = { komunikat: opis.komunikat, ponowienie: true };
+  }
+
+  stanE1.wczytywanie = null;
+  rysujE1(element);
 }
 
 /**
@@ -235,13 +284,27 @@ async function kliknieto(element, cel) {
     wyloguj();
     stanLogowaniaNaEkranie.blad = null;
     stanLogowaniaNaEkranie.ponownie = false;
+    // Po wylogowaniu nie zostaje nic z poprzedniego konta — także playlisty
+    // i licznik na ekranie (N6, A10).
+    zapomnijStanE1();
     ustawTrase('#logowanie');
     await narysuj(element, '#logowanie');
     return;
   }
 
+  if (akcja === 'niedostepne') {
+    // E3 powstaje w karcie F03; na razie prowadzi do ekranu „W budowie”.
+    ustawTrase('#niedostepne');
+    await narysuj(element, '#niedostepne');
+    return;
+  }
+
   if (akcja === 'odswiez') {
-    await narysuj(element, window.location.hash || '#playlisty');
+    const trasa = window.location.hash || '#playlisty';
+    // „Odśwież” na E1 wczytuje wszystko ponownie (A6); gdzie indziej to tylko
+    // „Spróbuj ponownie” z komunikatu błędu.
+    if (trasa.split('/')[0] === '#playlisty') await pokazPlaylisty(element);
+    else await narysuj(element, trasa);
   }
 }
 

@@ -1,27 +1,144 @@
 /**
- * E1 — lista playlist (specyfikacja, sekcja 5).
+ * E1 — playlisty i licznik niedostępnych (specyfikacja, sekcja 5; karta F02).
  *
- * W karcie F00 to szkielet: kafelki playlist i dopisek dla cudzej playlisty
- * obserwowanej (A2). Karta F01 dokłada nagłówek z nazwą wyświetlaną konta
- * i przyciskiem „Wyloguj” (karta F01, punkt 3). Przycisk „Utwory niedostępne”
- * z licznikiem, wskaźnik postępu wczytywania i przycisk „Odśwież” dochodzą
- * w karcie F02; kafelek „Polubione utwory” na początku listy dochodzi w F09
- * (wtedy kafelków jest 7).
+ * Co jest na ekranie po karcie F02 (punkty 2–4 karty, design.md sekcja 13):
+ * ścieżka nawigacji „Playlisty”, pasek akcji z przyciskiem „Utwory niedostępne”
+ * z licznikiem i przyciskiem „Odśwież”, wskaźnik postępu „Sprawdzono X z Y
+ * playlist” z paskiem, siatka kafelków playlist (skeleton dla jeszcze
+ * niesprawdzonych) i stan pusty „Nie masz jeszcze playlist.”.
+ *
+ * Na E1 trafiają tylko playlisty, które użytkownik może poprawić: własne
+ * (prywatne i publiczne) oraz cudze współtworzone — decyzja właściciela
+ * z 25.11.2026 (docs/plan.md 2.16). Cudzych obserwowanych nie ma na liście;
+ * kafelek bez liczby utworów z dopiskiem z A2 zostaje w kodzie, bo widok musi
+ * sobie poradzić z playlistą bez liczby utworów (tak ją oddaje Spotify)
+ * i sprawdza to test F00-KA1. Kafelek „Polubione utwory” na początku listy
+ * i ich udział w liczniku dochodzą w karcie F09.
+ *
+ * Widok zwraca HTML jako tekst i nie dotyka DOM — dzięki temu testy nie
+ * potrzebują przeglądarki, a ekran rysuje się w jednym miejscu (main.js).
  */
 
 import { naglowekKonta, stopka } from './sesja.js';
+import { sciezka } from './sciezka.js';
 
-export function widokE1({ playlisty = [], konto = null } = {}) {
-  const kafelki = playlisty.map(kafelek).join('\n');
+/** Ile kafelków-szkieletów pokazać, dopóki nie znamy nawet liczby playlist. */
+const SKELETONY_NA_START = 3;
+
+/**
+ * @param {object} opcje
+ * @param {Array} opcje.playlisty — playlisty z `src/spotify/playlisty.js`
+ * @param {object|null} opcje.konto — dane konta do paska z „Wyloguj”
+ * @param {number} opcje.licznik — liczba niedostępnych POZYCJI (A2, A8)
+ * @param {{sprawdzone: number, wszystkie: number}|null} opcje.wczytywanie —
+ *   stan wczytywania; `null`, gdy wczytywanie się skończyło
+ * @param {{komunikat: string, ponowienie: boolean}|null} opcje.blad
+ */
+export function widokE1({
+  playlisty = [],
+  konto = null,
+  licznik = 0,
+  wczytywanie = null,
+  blad = null,
+} = {}) {
+  const trwa = wczytywanie !== null;
 
   return `
     ${naglowekKonta(konto)}
+    ${sciezka([{ nazwa: 'Playlisty' }])}
     <h1 class="tytul-strony">Playlisty</h1>
-    <ul class="siatka-playlist">
-      ${kafelki}
-    </ul>
+    ${pasekAkcji(licznik, trwa)}
+    ${blad ? komunikatBledu(blad) : ''}
+    ${trwa ? postepWczytywania(wczytywanie) : ''}
+    ${zawartosc(playlisty, trwa)}
     ${stopka()}
   `;
+}
+
+/**
+ * Pasek akcji: „Utwory niedostępne” z licznikiem (jedyne zielone działanie na
+ * E1) i „Odśwież”. W trakcie wczytywania „Odśwież” jest nieaktywny, żeby
+ * drugie kliknięcie nie uruchomiło drugiego wczytywania (karta F02).
+ */
+function pasekAkcji(licznik, trwa) {
+  const ile = Number.isFinite(licznik) ? licznik : 0;
+  return `
+    <div class="pasek-akcji">
+      <button type="button" class="przycisk przycisk--glowny przycisk--z-licznikiem"
+              data-akcja="niedostepne" aria-label="Utwory niedostępne: ${ile}">
+        <span>Utwory niedostępne</span>
+        <span class="licznik" aria-hidden="true">${ile}</span>
+      </button>
+      <button type="button" class="przycisk przycisk--drugorzedny" data-akcja="odswiez"
+              ${trwa ? 'aria-disabled="true"' : ''}>
+        Odśwież
+      </button>
+    </div>`;
+}
+
+/**
+ * Wskaźnik postępu z A6 i D12: liczony w playlistach, pasek biały (to nie jest
+ * działanie), bez spinnerów (design.md sekcja 13).
+ */
+function postepWczytywania({ sprawdzone = 0, wszystkie = 0 } = {}) {
+  const procent = wszystkie > 0 ? Math.round((sprawdzone / wszystkie) * 100) : 0;
+  return `
+    <div class="postep">
+      <p class="postep__tekst" role="status">Sprawdzono ${sprawdzone} z ${wszystkie} ${odmianaPlaylist(wszystkie)}</p>
+      <div class="postep__pasek" role="progressbar" aria-label="Postęp wczytywania playlist"
+           aria-valuemin="0" aria-valuemax="${wszystkie}" aria-valuenow="${sprawdzone}">
+        <div class="postep__wypelnienie" style="width: ${procent}%"></div>
+      </div>
+    </div>`;
+}
+
+/** Komunikat w treści, wariant błąd, z opcjonalnym „Spróbuj ponownie”. */
+function komunikatBledu({ komunikat, ponowienie = false }) {
+  const przycisk = ponowienie
+    ? `<button type="button" class="przycisk przycisk--drugorzedny przycisk--maly" data-akcja="odswiez">
+           Spróbuj ponownie
+         </button>`
+    : '';
+  return `
+    <div class="komunikat komunikat--blad" role="alert">
+      <span class="komunikat__ikona" aria-hidden="true">!</span>
+      <p class="komunikat__tresc">${tekst(komunikat)}</p>
+      ${przycisk}
+    </div>`;
+}
+
+function zawartosc(playlisty, trwa) {
+  if (playlisty.length === 0) {
+    // Dopóki wczytywanie trwa, nie wiemy jeszcze, czy playlist nie ma —
+    // pusty stan pokazujemy tylko po wczytaniu (F02-KA3).
+    if (trwa) return siatka(Array.from({ length: SKELETONY_NA_START }, szkieletKafelka).join('\n'));
+    return `
+      <div class="stan-pusty">
+        <p class="stan-pusty__tresc">Nie masz jeszcze playlist.</p>
+      </div>`;
+  }
+
+  const kafelki = playlisty
+    .map((playlista) => (trwa && !playlista.wczytana ? szkieletKafelka() : kafelek(playlista)))
+    .join('\n');
+  return siatka(kafelki);
+}
+
+function siatka(kafelki) {
+  return `
+    <ul class="siatka-playlist">
+      ${kafelki}
+    </ul>`;
+}
+
+/** Kafelek jeszcze niesprawdzonej playlisty (design.md sekcja 6: Skeleton). */
+function szkieletKafelka() {
+  return `
+      <li class="karta karta--szkielet" aria-hidden="true">
+        <div class="karta__okladka skeleton"></div>
+        <p class="karta__nazwa"><span class="skeleton skeleton--linia"></span></p>
+        <p class="karta__opis"><span class="skeleton skeleton--linia skeleton--krotka"></span></p>
+      </li>`;
 }
 
 function kafelek(playlista) {
@@ -46,6 +163,11 @@ export function liczbaUtworow(ile) {
   if (ile === 1) return '1 utwór';
   if (reszta10 >= 2 && reszta10 <= 4 && !(reszta100 >= 12 && reszta100 <= 14)) return `${ile} utwory`;
   return `${ile} utworów`;
+}
+
+/** „z 1 playlisty”, ale „z 40 playlist” (karta F02, punkt 1). */
+export function odmianaPlaylist(ile) {
+  return ile === 1 ? 'playlisty' : 'playlist';
 }
 
 function tekst(wartosc) {

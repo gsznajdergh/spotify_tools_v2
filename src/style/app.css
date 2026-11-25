@@ -1,10 +1,11 @@
 /*
  * Komponenty aplikacji — design.md sekcje 4, 5, 6 i 13.
  *
- * W tym pliku jest tylko to, czego potrzebuje szkielet z karty F00:
- * układ strony, karta playlisty, przyciski, komunikat w treści, skeleton,
- * ekran logowania i stopka. Wiersz utworu (E2), ścieżka nawigacji, licznik
- * i pasek postępu dochodzą w kartach F02 i F03.
+ * Karta F00 dała układ strony, kartę playlisty, przyciski, komunikat w treści,
+ * skeleton, ekran logowania i stopkę. Karta F01 dołożyła pasek konta i dialog
+ * „Sesja wygasła”. Karta F02 dokłada ścieżkę nawigacji, pasek akcji E1 z
+ * licznikiem, postęp wczytywania, kafelek-szkielet i stan pusty. Wiersz utworu
+ * (E2) i lista niedostępnych (E3) dochodzą w karcie F03.
  */
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -284,3 +285,121 @@ body { color-scheme: dark; }
   padding: var(--space-1) var(--space-2);
   min-height: 36px;
 }
+
+/* --- Ścieżka nawigacji (W2, design.md sekcja 13; dochodzi z kartą F02) --- */
+
+.sciezka {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  margin: 0 calc(-1 * var(--space-6)) var(--space-4);
+  padding: 0 var(--space-6);
+  background: var(--color-bg);
+}
+
+.sciezka__poziom {
+  color: var(--color-text-subdued);
+  text-decoration: none;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.sciezka__poziom:hover { color: var(--color-text); text-decoration: underline; }
+
+a.sciezka__poziom:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+.sciezka__poziom--biezacy { color: var(--color-text); font-weight: 700; }
+
+.sciezka__znak { color: var(--color-text-subdued); }
+
+/* --- Pasek akcji E1: „Utwory niedostępne” z licznikiem i „Odśwież” --- */
+
+.pasek-akcji {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-6);
+}
+
+/* Licznik w przycisku: pigułka na czarnym tle (design.md sekcja 13). */
+.przycisk--z-licznikiem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.licznik {
+  background: #000;
+  color: #fff;
+  border-radius: var(--radius-pill);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* --- Postęp wczytywania E1 (A6, D12; design.md sekcja 13) --- */
+
+.postep { margin-bottom: var(--space-6); }
+
+.postep__tekst {
+  color: var(--color-text-subdued);
+  font-variant-numeric: tabular-nums;
+  margin: 0 0 var(--space-2);
+}
+
+/* Tor szary, wypełnienie białe — pasek nie jest działaniem, więc nie jest zielony. */
+.postep__pasek {
+  background: var(--color-border);
+  border-radius: var(--radius-pill);
+  height: 4px;
+  overflow: hidden;
+}
+
+.postep__wypelnienie {
+  background: var(--color-text);
+  height: 100%;
+  transition: width 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .postep__wypelnienie { transition: none; }
+}
+
+/* --- Kafelek-szkielet playlisty jeszcze niesprawdzonej --- */
+
+.skeleton--linia {
+  display: block;
+  height: 1em;
+  border-radius: var(--radius-xs);
+}
+
+.skeleton--krotka { width: 60%; }
+
+.karta--szkielet .karta__okladka { color: transparent; }
+
+/* --- Stan pusty E1 (F02-KA3) --- */
+
+.stan-pusty {
+  background: var(--color-surface-1);
+  border-radius: var(--radius-md);
+  padding: var(--space-8);
+  text-align: center;
+}
+
+.stan-pusty__tresc { margin: 0; color: var(--color-text-subdued); }
