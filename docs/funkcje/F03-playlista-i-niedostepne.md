@@ -13,7 +13,7 @@ Użytkownik widzi, gdzie dokładnie są niedostępne utwory — na konkretnej pl
 2. Niedostępne utwory według `design.md` (szary tekst, etykieta „Niedostępny”) z przyciskiem „Zamień” — tylko na playliście, którą można edytować (N5).
 3. Przycisk „Utwory niedostępne” na E1 otwiera E3: ścieżka „Playlisty › Utwory niedostępne”, wszystkie niedostępne pozycje z playlist do edycji: tytuł, wykonawca, playlista, numer pozycji, w kolejności playlist z E1 i numerów pozycji.
 4. „Zamień” na E2 oraz kliknięcie albo Enter na wierszu E3 otwierają E4 dla tej pozycji z informacją, z którego ekranu przyszedł użytkownik.
-5. Atrybucja: w stopce każdego ekranu z metadanymi ze Spotify jest pełne logo Spotify (znak plus napis), o szerokości co najmniej 70 px, zielone tylko na czarnym albo białym tle, w pozostałych przypadkach jednobarwne. Ta karta zakłada wspólny element stopki dla E2 i E3; E4 korzysta z niego od F05 (`docs/plan.md`, 2.12 i sekcja 10, P4).
+5. Atrybucja: w stopce każdego ekranu z metadanymi ze Spotify jest pełne logo Spotify (znak plus napis), o szerokości co najmniej 70 px, zielone tylko na czarnym albo białym tle, w pozostałych przypadkach jednobarwne. Ta karta zakłada wspólny element stopki dla E1, E2 i E3; E4 korzysta z niego od F05 (`docs/plan.md`, 2.12 i sekcja 10, P4).
 
 ## Dane
 Czyta Playlistę i Pozycje wczytane w F02; niczego nie zmienia. Wystąpienia tego samego niedostępnego utworu na jednej playliście to jeden wiersz; na różnych playlistach — osobne wiersze (A7, DEC-20).
@@ -26,7 +26,7 @@ Czyta Playlistę i Pozycje wczytane w F02; niczego nie zmienia. Wystąpienia teg
 - F03-KA5 [test]: Gdy nie ma niedostępnych utworów, to E3 pokazuje „Nie masz niedostępnych utworów. Wszystkie utwory na Twoich playlistach działają.” i „Wróć do playlist”.
 - F03-KA6 [test]: Gdy użytkownik wybierze wiersz E3 klawiszem Enter, to otwiera się E4 dla tej pozycji ze ścieżką „Playlisty › Utwory niedostępne › Wybierz zamiennik”.
 - F03-KA7 [test]: Gdy playlista jest pusta, to E2 pokazuje „Ta playlista jest pusta.”
-- F03-KA8 [test]: Gdy E2 albo E3 pokazuje metadane ze Spotify, to w stopce ekranu jest pełne logo Spotify (znak plus napis) o zadeklarowanej szerokości co najmniej 70 px (atrybucja — `docs/plan.md`, 2.12 i P4).
+- F03-KA8 [test]: Gdy E1, E2 albo E3 pokazuje metadane ze Spotify, to w stopce ekranu jest pełne logo Spotify (znak plus napis) o zadeklarowanej szerokości co najmniej 70 px (atrybucja — `docs/plan.md`, 2.12 i P4). *E1 dopisany 25.11.2026 za zgodą właściciela: nazwy playlist i liczby utworów to też dane ze Spotify.*
 
 ## Przypadki brzegowe i błędy
 - Plik lokalny na Skupieniu (pozycja 13): zwykły wiersz bez „Zamień”, nie ma go na E3 (A8).

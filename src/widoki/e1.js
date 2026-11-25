@@ -16,7 +16,10 @@
  * i ich udział w liczniku dochodzą w karcie F09.
  *
  * Karta F03 zrobiła kafelki klikalnymi: każdy jest linkiem na E2 pod adresem
- * `#playlista/<id>` (uwaga właściciela z 25.11.2026, docs/plan.md sekcja 9).
+ * `#playlista/<id>` (uwaga właściciela z 25.11.2026, docs/plan.md sekcja 9),
+ * i dołożyła stopkę z atrybucją Spotify: E1 też pokazuje dane ze Spotify —
+ * nazwy playlist i liczby utworów — więc logo należy się także tutaj
+ * (F03-KA8 w brzmieniu z 25.11.2026).
  *
  * Widok zwraca HTML jako tekst i nie dotyka DOM — dzięki temu testy nie
  * potrzebują przeglądarki, a ekran rysuje się w jednym miejscu (main.js).
@@ -54,7 +57,7 @@ export function widokE1({
     ${blad ? komunikatBledu(blad) : ''}
     ${trwa ? postepWczytywania(wczytywanie) : ''}
     ${zawartosc(playlisty, trwa)}
-    ${stopka()}
+    ${stopka({ logo: true })}
   `;
 }
 

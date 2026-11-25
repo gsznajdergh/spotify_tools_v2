@@ -17,6 +17,7 @@ import { wlaczAtrape } from '../src/atrapa/fetch.js';
 import { daneStartowe } from '../src/atrapa/dane-startowe.js';
 import { ustawToken, zapomnijToken } from '../src/spotify/zapytania.js';
 import { wczytajWszystko } from '../src/spotify/playlisty.js';
+import { widokE1 } from '../src/widoki/e1.js';
 import { widokE2, KOMUNIKAT_CUDZA, KOMUNIKAT_BRAK } from '../src/widoki/e2.js';
 import { widokE3, wierszeNiedostepnych, opisWystapien, KOMUNIKAT_PUSTO } from '../src/widoki/e3.js';
 import { widokE4 } from '../src/widoki/e4.js';
@@ -272,9 +273,10 @@ describe('F03 · E3 — wszystkie utwory niedostępne', () => {
 });
 
 describe('F03 · atrybucja Spotify w stopce', () => {
-  it('F03-KA8: E2 i E3 mają w stopce pełne logo Spotify o szerokości co najmniej 70 px', async () => {
+  it('F03-KA8: E1, E2 i E3 mają w stopce pełne logo Spotify o szerokości co najmniej 70 px', async () => {
     const playlisty = await wczytane();
     const ekrany = [
+      widokE1({ playlisty, licznik: 12 }),
       widokE2({ playlista: playlistaPoNazwie(playlisty, 'Poranek') }),
       widokE3({ playlisty }),
     ];
