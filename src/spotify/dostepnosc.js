@@ -18,6 +18,18 @@
  * playlist i utworów nie trafiają do logów (karta F02, „Ochrona danych”).
  */
 
+/**
+ * Utwór z pozycji playlisty.
+ *
+ * Spotify w trybie deweloperskim trzyma go w polu `item`; starsza postać
+ * odpowiedzi (i atrapa z karty F00) używa pola `track`. Czytamy oba, bo kod
+ * ma działać i na prawdziwym koncie, i na atrapie — sprawdzone na prawdziwym
+ * koncie 25.11.2026 (docs/plan.md 2.17).
+ */
+export function utworPozycji(pozycja) {
+  return pozycja?.item ?? pozycja?.track ?? null;
+}
+
 /** Rodzaj pozycji na playliście (specyfikacja, sekcja 6: Pozycja na playliście). */
 export const RODZAJ_POZYCJI = {
   UTWOR: 'utwor',
@@ -31,12 +43,13 @@ export const RODZAJ_POZYCJI = {
  */
 export function rodzajPozycji(pozycja) {
   if (!pozycja) return RODZAJ_POZYCJI.UTWOR;
-  const utwor = pozycja.track ?? null;
+  const utwor = utworPozycji(pozycja);
   if (pozycja.is_local === true) return RODZAJ_POZYCJI.PLIK_LOKALNY;
   if (typeof utwor?.uri === 'string' && utwor.uri.startsWith('spotify:local:')) {
     return RODZAJ_POZYCJI.PLIK_LOKALNY;
   }
-  if (utwor?.type === 'episode') return RODZAJ_POZYCJI.ODCINEK_PODCASTU;
+  // Odcinek podcastu Spotify oznacza na dwa sposoby: rodzajem i osobnym polem.
+  if (utwor?.type === 'episode' || utwor?.episode === true) return RODZAJ_POZYCJI.ODCINEK_PODCASTU;
   return RODZAJ_POZYCJI.UTWOR;
 }
 
@@ -56,7 +69,7 @@ export function powodNiedostepnosci(utwor) {
  */
 export function czyLiczySieDoLicznika(pozycja) {
   if (rodzajPozycji(pozycja) !== RODZAJ_POZYCJI.UTWOR) return false;
-  return czyNiedostepny(pozycja?.track);
+  return czyNiedostepny(utworPozycji(pozycja));
 }
 
 /**
@@ -89,7 +102,7 @@ export function naPozycje(pozycja, numer) {
   return {
     numer,
     rodzaj: rodzajPozycji(pozycja),
-    utwor: naUtwor(pozycja?.track),
+    utwor: naUtwor(utworPozycji(pozycja)),
   };
 }
 

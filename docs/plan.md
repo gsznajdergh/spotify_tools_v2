@@ -154,13 +154,33 @@ Pełna lista po Fazie A, bez ani jednego nadmiarowego:
 **Uwaga do brzmienia.** „Prywatna” to nie to samo co „do edycji”: własna playlista publiczna też jest do edycji, a cudza obserwowana nie jest, nawet gdy jest publiczna. Kryterium zostaje bez zmian — reguła D10: właściciel to ja albo playlista jest współtworzona.
 **Polubione utwory zostają w F09** (decyzja właściciela z tej samej rozmowy). W F02 licznik liczy tylko playlisty, a F02-KA1 nadal oczekuje 12; po F09 wejdą Polubione i będzie 14.
 **Co z tego wynika dla kodu (zrobione w sesji F02).** `wczytajPlaylisty()` w `src/spotify/playlisty.js` domyślnie oddaje tylko playlisty do edycji; pełną listę zwraca na wyraźne życzenie (`tylkoDoEdycji: false`) i korzysta z tego funkcja zgodności `wczytajPlaylistyDoSzkieletu()` w `src/main.js`, bo sprawdzają ją testy F00 i N3. Wskaźnik postępu liczy od teraz playlisty do edycji („Sprawdzono 3 z 5 playlist” na danych startowych). O utwory cudzych playlist nie pytamy wcale.
-**Pięć miejsc do zmiany w dokumentach — proponowane brzmienie, czeka na zgodę właściciela.** Sam ich nie zmieniam (`AGENTS.md`).
-1. **`docs/specyfikacja.md` sekcja 11, A2 — nowe brzmienie:** „Licznik, E3 i przycisk »Zamień« obejmują tylko playlisty, które użytkownik może edytować (własne — prywatne i publiczne — oraz współtworzone). Playlisty obserwowane, których użytkownik nie może edytować, nie pokazują się na E1: w trybie deweloperskim Spotify nie oddaje ich utworów, więc nie da się ich sprawdzić. To zastępuje wersję A2 z kafelkiem i dopiskiem »Playlista innej osoby — nie można jej sprawdzić«.”
-2. **`docs/funkcje/F02-playlisty-licznik.md`, Zachowanie punkt 1:** „wczytuje wszystkie playlisty użytkownika, które może edytować (własne i współtworzone), i ich utwory, ze wskaźnikiem postępu »Sprawdzono 12 z 40 playlist« (A6)”.
-3. **`docs/funkcje/F02-playlisty-licznik.md`, Zachowanie punkt 3 — do usunięcia** (zdanie o cudzych playlistach obserwowanych na E1).
-4. **`docs/funkcje/F00-fundament.md`, F00-KA1:** liczba kafelków na danych startowych dla Użytkownika A to **5**, nie 6. Testu `testy/f00-szkielet.test.js` nie zmieniałem: sprawdza funkcję zgodności, która nadal oddaje pełną listę 6 playlist, i to nadal jest prawda. Gdy zatwierdzisz nowe brzmienie, w następnej sesji uporządkuję ten test.
-5. **`docs/funkcje/F03-playlista-i-niedostepne.md`, F03-KA2:** kryterium „cudzej playlisty nie można otworzyć” spełnia się teraz samo, bo nie ma jej na E1. Do rozstrzygnięcia przy F03: zostawiamy je jako zabezpieczenie (wejście adresem `#playlista/<cudza>` ma pokazać komunikat), czy wykreślamy.
+**Pięć miejsc do zmiany w dokumentach. Właściciel zatwierdził 25.11.2026; punkty 1–4 są już wpisane, punkt 5 zostaje otwarty do karty F03.**
+1. **WPISANE — `docs/specyfikacja.md` sekcja 11, A2:** „Licznik, E3 i przycisk »Zamień« obejmują tylko playlisty, które użytkownik może edytować (własne — prywatne i publiczne — oraz współtworzone). Playlisty obserwowane, których użytkownik nie może edytować, nie pokazują się na E1: w trybie deweloperskim Spotify nie oddaje ich utworów, więc nie da się ich sprawdzić. To zastępuje wersję A2 z kafelkiem i dopiskiem »Playlista innej osoby — nie można jej sprawdzić«.”
+2. **WPISANE — `docs/funkcje/F02-playlisty-licznik.md`, Zachowanie punkt 1:** „wczytuje wszystkie playlisty użytkownika, które może edytować (własne i współtworzone), i ich utwory, ze wskaźnikiem postępu »Sprawdzono 12 z 40 playlist« (A6)”.
+3. **WPISANE — `docs/funkcje/F02-playlisty-licznik.md`, Zachowanie punkt 3 usunięty** (zdanie o cudzych playlistach obserwowanych na E1); dawne punkty 4 i 5 przenumerowane na 3 i 4.
+4. **WPISANE — `docs/funkcje/F00-fundament.md`, F00-KA1:** liczba kafelków na danych startowych dla Użytkownika A to **5**, nie 6 (po F09: 6, nie 7). Razem z tym poprawiony `testy/f00-szkielet.test.js`: pierwszy test sprawdza teraz oba stany — że atrapa oddaje 6 playlist i że na E1 trafia 5 — a dopisek z A2 sprawdza osobny test widoku, bo widok musi poradzić sobie z playlistą bez liczby utworów.
+5. **OTWARTE — `docs/funkcje/F03-playlista-i-niedostepne.md`, F03-KA2:** kryterium „cudzej playlisty nie można otworzyć” spełnia się teraz samo, bo nie ma jej na E1. Karty F03 nie zmieniam, bo nie ma jeszcze brzmienia do wpisania: to pytanie do rozstrzygnięcia na starcie F03 — zostawiamy kryterium jako zabezpieczenie (wejście adresem `#playlista/<cudza>` ma pokazać komunikat), czy je wykreślamy.
 **Dla `design.md`** nie wynika z tego nic: sekcja 13 nie opisuje kafelka cudzej playlisty.
+
+---
+
+### 2.17 Prawdziwe nazwy pól w odpowiedziach Spotify (sprawdzone 25.11.2026 na koncie właściciela)
+
+Pierwsze uruchomienie F02 na prawdziwym koncie pokazało, że dokumentacja, z której pisałem Fazę A, nie zgadza się z odpowiedziami Spotify w trybie deweloperskim w trzech nazwach pól. Licznik pokazywał 0 mimo niedostępnych utworów, kafelki nie miały liczby utworów, a dopisek z A2 wychodził pod każdą playlistą. Testy tego nie wychwyciły, bo atrapa miała dokładnie te same złe nazwy co kod.
+
+| Czego używał kod | Co Spotify naprawdę oddaje |
+|---|---|
+| pozycja playlisty → `track` | pozycja playlisty → **`item`** |
+| playlista → `tracks.total` | playlista → **`items.total`** |
+| `GET /playlists/{id}/tracks` | **`GET /playlists/{id}/items`** (to było dobrze) |
+
+**Co się potwierdziło — R1 trzyma się.** W obiekcie utworu jest `is_playable`, a z parametrem `market` (kraj konta `PL` czytany z `GET /me`) przychodzi poprawnie. `GET /playlists/{id}/tracks` zwraca 403, czyli stary punkt naprawdę jest wyłączony. Odczyt cudzej playlisty obserwowanej zwraca 403 — zgodnie z A2. Pola `linked_from` nie widać, więc podmiana wersji utworu (track relinking) nie ukrywa niedostępnych.
+
+**Decyzja właściciela z 25.11.2026.** Poprawiamy jedno i drugie: kod czyta oba warianty nazw (`item` i `track`, `items.total` i `tracks.total`), a atrapa od teraz odpowiada jak prawdziwe Spotify — przemianowanie dzieje się na granicy odpowiedzi w `src/atrapa/fetch.js`, bo wewnętrzny magazyn atrapy (`_pozycje[].track`) to jej własna sprawa, nie kształt API. Parametr `fields` prosi o utwór pod oboma nazwami; nazwa, której punkt nie zna, jest pomijana bez błędu (sprawdzone). Zmienione oczekiwania w `testy/f00-atrapa.test.js`: trzy dotyczące kształtu odpowiedzi `/items` i jedno o braku liczby utworów cudzej playlisty.
+
+**Czego nadal nie wiemy.** Kształt odpowiedzi `GET /me/tracks` (Polubione) i punktów `PUT`/`DELETE /me/library` nie jest sprawdzony na prawdziwym koncie — brakuje uprawnienia `user-library-read`, które dochodzi w F09. Atrapa trzyma tam nadal pole `track`. **Karta F09 musi to sprawdzić jako pierwszy krok.** To samo dotyczy odpowiedzi `POST`/`DELETE /playlists/{id}/items` w F06: zwracany `snapshot_id` jest sprawdzony tylko w dokumentacji.
+
+**Wniosek na kolejne karty.** Kształt odpowiedzi, na którym opiera się karta, sprawdzamy na prawdziwym koncie **przed** pisaniem atrapy dla niego, a nie po. Atrapa zgodna z dokumentacją, a nie z odpowiedzią serwera, daje zielone testy i zepsutą aplikację — dokładnie to zdarzyło się tutaj.
 
 ---
 
@@ -198,7 +218,7 @@ Narzędzia: Vite (praca lokalna i build), Vitest (testy, `npm test`). Oba bez ko
 |---|---|---|---|---|
 | F00 | Fundament i zabezpieczenia | MVP-1 | **zbudowana 25.11.2026** | atrapa na poziomie `fetch` (D15); adres powrotu `127.0.0.1` w README (D13); nazwy zmiennych w `.env.example` (sekcja 3); akcent miętowy `#3fe0b0` (DEC-18 punkt 4) |
 | F01 | Logowanie i wylogowanie | MVP-1 | **zbudowana 25.11.2026** | PKCE (D1), `sessionStorage` (D2), wariant „odnawianie bez utraty ekranu” dla F01-KA5, lista uprawnień (D17); dane konta tylko w pamięci modułu, nie w `sessionStorage` (D18); logowanie w trybie atrapy bez wyjścia z przeglądarki (D19) |
-| F02 | Playlisty i licznik | MVP-1 | **zbudowana 25.11.2026** | wykrywanie przez `is_playable` z `market` (D3, D4); zakaz zapytań o pojedyncze utwory (D11); `fields` i `limit=50`; obsługa 429 z `Retry-After`; ścieżka nawigacji weszła tu, nie w F03 (D21p); brak pola `is_playable` = utwór dostępny (D22p); E1 pokazuje tylko playlisty do edycji, cudze obserwowane znikają — decyzja właściciela z 25.11.2026 (2.16) |
+| F02 | Playlisty i licznik | MVP-1 | **zbudowana i sprawdzona na prawdziwym koncie 25.11.2026** | wykrywanie przez `is_playable` z `market` (D3, D4); zakaz zapytań o pojedyncze utwory (D11); `fields` i `limit=50`; obsługa 429 z `Retry-After`; ścieżka nawigacji weszła tu, nie w F03 (D21p); brak pola `is_playable` = utwór dostępny (D22p); E1 pokazuje tylko playlisty do edycji, cudze obserwowane znikają — decyzja właściciela z 25.11.2026 (2.16); prawdziwe nazwy pól `item` i `items.total` (2.17) |
 | F03 | Playlista i lista niedostępnych | MVP-1 | **gotowa do budowy** | bez zmian; cudza playlista nie zwraca liczby utworów, co samo spełnia F03-KA2 |
 | F05 | Wyszukiwanie zamienników | MVP-1 | **gotowa do budowy** | `limit=10`, do 3 stron, drugie zapytanie jako tryb awaryjny (D5, D6) |
 | F06 | Zapis zamiany | MVP-1 | **gotowa do budowy** (DEC-20 zatwierdzona, zmiany wpisane do specyfikacji i kart) | kolejność dodaj→usuń (D7); `snapshot_id` dla A5 (D9); powtórzony utwór — wszystkie wystąpienia naraz (D8) |
@@ -249,10 +269,12 @@ Co powstało: `src/spotify/playlisty.js` (odczyt, stronicowanie, `market`, `fiel
 
 **Czego F02 nie ruszał:** atrapy z F00 i danych startowych, `zapytania.js` (obsługa 429 z `Retry-After` była już gotowa), `logowanie.js`, istniejących testów F00, F01, N3 i N6 — żaden oczekiwany wynik nie został zmieniony. Funkcja `wczytajPlaylistyDoSzkieletu()` w `src/main.js` została jako cienka nakładka na nowy moduł, bo sprawdzają ją testy F00 i N3.
 
+**Sprawdzenie na prawdziwym koncie (25.11.2026).** Wyszły trzy błędy: licznik 0, brak liczby utworów na kafelkach i dopisek z A2 pod własnymi playlistami. Przyczyna wspólna: trzy nazwy pól w odpowiedziach Spotify (2.17). Poprawione w kodzie i w atrapie. Czwarta uwaga właściciela — kafelki nie są klikalne — to zakres karty F03 (ekran E2), a piąta — brak kafelka „Polubione utwory” — zakres F09 (2.16).
+
 **Zadania właściciela przed F03:**
 1. `npm test` — sesja F02 nie miała dostępu do powłoki na komputerze właściciela ani do sieci, więc testy uruchamia właściciel. Oczekiwane: wszystkie przechodzą, w tym nowy plik F02 (28 testów).
 2. Sprawdzenie ręczne z karty F02 (3 kroki): licznik 12, 5 kafelków i postęp w trybie atrapy, „Odśwież”, a na prawdziwym koncie zgodność liczby playlist do edycji z aplikacją Spotify (F02-KA5, punkt kontrolny z sekcji 5 planu).
-3. Decyzja o D21p, D22p i D23p z 2.15, o pięciu zmianach w dokumentach z 2.16 oraz o treści learningu zaproponowanego na koniec sesji.
+3. Decyzja o D21p, D22p i D23p z 2.15. Zrobione 25.11.2026: zmiany 1–4 z 2.16 wpisane do specyfikacji i kart po zgodzie właściciela; punkt 5 (F03-KA2) zostaje na start karty F03.
 
 **Następna karta: F03 Playlista i lista niedostępnych.** Zaczyna od rozstrzygnięcia F03-KA2 i porządków w `testy/f00-szkielet.test.js` opisanych w 2.16. Z F02 dostaje gotowe pozycje playlist z numerami od 1, rodzajem pozycji (utwór / plik lokalny / odcinek podcastu) i polem `powodNiedostepnosci`, funkcję `niedostepnePozycje()` dla pojedynczej playlisty oraz ścieżkę nawigacji do rozbudowy o klikalne poziomy (D21p).
 

@@ -51,10 +51,14 @@ export const ROWNOLEGLE = 2;
  * przyjmuje (dokumentacja wymienia tylko `limit` i `offset`), a wysyłanie
  * parametru, którego nie ma w dokumentacji, tylko wprowadza w błąd.
  */
+const POLA_UTWORU = 'type,id,uri,name,duration_ms,is_playable,restrictions(reason),artists(name),album(name,release_date)';
+
 export const POLA_POZYCJI = [
   'total,limit,offset,next,',
-  'items(is_local,track(type,id,uri,name,duration_ms,is_playable,',
-  'restrictions(reason),artists(name),album(name,release_date)))',
+  // Prosimy o utwór pod oboma nazwami: Spotify w trybie deweloperskim oddaje
+  // go w `item`, starsza postać odpowiedzi i atrapa — w `track`. Nazwa, której
+  // punkt nie zna, jest pomijana bez błędu (sprawdzone na prawdziwym koncie).
+  `items(is_local,item(${POLA_UTWORU}),track(${POLA_UTWORU}))`,
 ].join('');
 
 /** Zapas z D3, gdy `GET /me` nie podało kraju konta. */
@@ -63,6 +67,14 @@ export const MARKET_ZAPASOWY = 'from_token';
 /** Kraj konta do parametru `market` (D3). */
 export function market(konto) {
   return konto?.kraj || MARKET_ZAPASOWY;
+}
+
+/** Liczba utworów playlisty z odpowiedzi Spotify albo `null`, gdy jej nie ma. */
+function liczbaZPlaylisty(playlista) {
+  for (const pole of [playlista?.items, playlista?.tracks]) {
+    if (Number.isFinite(pole?.total)) return pole.total;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -129,8 +141,10 @@ export async function wczytajPlaylisty({ konto, odczekaj, tylkoDoEdycji = true }
   const wszystkie = surowe.map((p) => ({
     id: p.id,
     nazwa: p.name ?? '',
-    // Cudza playlista obserwowana nie zwraca liczby utworów (A2) — stąd null.
-    liczbaUtworow: Number.isFinite(p.tracks?.total) ? p.tracks.total : null,
+    // Liczba utworów: Spotify w trybie deweloperskim podaje ją w `items.total`,
+    // starsza postać odpowiedzi i atrapa — w `tracks.total` (docs/plan.md 2.17).
+    // Gdy nie podaje jej wcale, kafelek liczy pozycje, które wczytaliśmy.
+    liczbaUtworow: liczbaZPlaylisty(p),
     mozliwaEdycja: p.owner?.id === uzytkownik.id || p.collaborative === true,
     wersja: p.snapshot_id ?? null,
     rodzaj: 'playlista',
@@ -208,6 +222,7 @@ async function wczytaj({ naPostep, odczekaj }) {
   const wszystkie = playlisty.length;
   let sprawdzone = 0;
   let blad = null;
+  let odmowa = null;
 
   const zglosPostep = () => {
     if (!naPostep) return;
@@ -241,10 +256,13 @@ async function wczytaj({ naPostep, odczekaj }) {
           return;
         }
         if (powod instanceof BladDostepu) {
-          // Playlista współtworzona, której i tak nie da się odczytać —
-          // pomijamy ją, zamiast psuć całe wczytanie.
+          // Playlista, której Spotify nie dało odczytać — pomijamy ją, zamiast
+          // psuć całe wczytanie. Powód zapamiętujemy: gdy odmowa dotyczy
+          // wszystkich playlist, licznik 0 byłby nieprawdą i trzeba o tym
+          // powiedzieć (znalezione na prawdziwym koncie 25.11.2026).
           playlista.pominieta = true;
           playlista.wczytana = true;
+          odmowa = powod.message;
         } else {
           blad = { komunikat: powod.message, ponowienie: true };
           return;
@@ -261,6 +279,12 @@ async function wczytaj({ naPostep, odczekaj }) {
     pracownicy.push(pracownik());
   }
   await Promise.all(pracownicy);
+
+  // Licznik 0 znaczy „sprawdziłem i nie ma”. Jeśli nie udało się odczytać ani
+  // jednej playlisty, to nie jest to samo — mówimy o tym wprost.
+  if (!blad && odmowa && wszystkie > 0 && playlisty.every((p) => p.pominieta)) {
+    blad = { komunikat: odmowa, ponowienie: true };
+  }
 
   return { konto, playlisty, licznik: licznikNiedostepnych(playlisty), blad };
 }

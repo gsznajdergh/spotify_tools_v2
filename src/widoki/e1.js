@@ -142,11 +142,15 @@ function szkieletKafelka() {
 }
 
 function kafelek(playlista) {
-  const cudza = playlista.liczbaUtworow === null;
+  // O dopisku z A2 decyduje właściciel playlisty, a NIE brak liczby utworów:
+  // Spotify w trybie deweloperskim nie podaje liczby utworów także dla
+  // własnych playlist, więc warunek po samej liczbie dawał ten dopisek
+  // wszędzie (błąd znaleziony na prawdziwym koncie 25.11.2026).
+  const cudza = playlista.mozliwaEdycja === false;
   const opis = cudza
     // Cudzej playlisty nie da się odczytać w trybie deweloperskim (A2).
     ? 'Playlista innej osoby — nie można jej sprawdzić'
-    : liczbaUtworow(playlista.liczbaUtworow);
+    : liczbaUtworow(iloscUtworow(playlista));
 
   return `
       <li class="karta ${cudza ? 'karta--cudza' : ''}" data-playlista="${tekst(playlista.id)}">
@@ -156,8 +160,28 @@ function kafelek(playlista) {
       </li>`;
 }
 
-/** Odmiana po polsku: 1 utwór, 2–4 utwory, 5 i więcej utworów. */
+/**
+ * Ile utworów pokazać na kafelku.
+ *
+ * Najpierw liczba od Spotify; gdy jej nie podało (a na prawdziwym koncie nie
+ * podaje jej nawet dla własnych playlist), bierzemy liczbę pozycji, które
+ * wczytaliśmy — to ta sama liczba, tylko policzona u nas. Gdy playlisty nie
+ * udało się odczytać, nie pokazujemy liczby zamiast zgadywać zero.
+ */
+export function iloscUtworow(playlista) {
+  if (Number.isFinite(playlista.liczbaUtworow)) return playlista.liczbaUtworow;
+  if (playlista.wczytana && !playlista.pominieta && Array.isArray(playlista.pozycje)) {
+    return playlista.pozycje.length;
+  }
+  return null;
+}
+
+/**
+ * Odmiana po polsku: 1 utwór, 2–4 utwory, 5 i więcej utworów.
+ * `null` znaczy „nie wiemy, ile” — wtedy opis kafelka jest pusty.
+ */
 export function liczbaUtworow(ile) {
+  if (ile === null || ile === undefined) return '';
   const reszta100 = ile % 100;
   const reszta10 = ile % 10;
   if (ile === 1) return '1 utwór';

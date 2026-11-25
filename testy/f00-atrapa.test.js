@@ -93,7 +93,7 @@ describe('F00-KA5 · dane startowe zgodne z sekcją „Dane” karty F00', () =>
   it('szósta playlista A jest cudza, bez liczby utworów i bez odczytu utworów (A2, N5)', () => {
     const p = playlista(dane.obserwowanaId);
     expect(p.owner.id).toBe('uzytkownik-c');
-    expect(p.tracks).toBeNull();
+    expect(p.items).toBeNull();
     expect(p._utworyDoOdczytu).toBe(false);
   });
 
@@ -202,11 +202,11 @@ describe('Atrapa Spotify · odczyt przez warstwę zapytań', () => {
 
   it('pole is_playable pojawia się tylko wtedy, gdy zapytanie podało market (D3)', async () => {
     const bez = await zapytaj('/playlists/pl-poranek/items', { parametry: { limit: 50 } });
-    expect(bez.items[3].track).not.toHaveProperty('is_playable');
+    expect(bez.items[3].item).not.toHaveProperty('is_playable');
 
     const z = await zapytaj('/playlists/pl-poranek/items', { parametry: { limit: 50, market: 'PL' } });
-    expect(z.items[3].track.is_playable).toBe(false);
-    expect(z.items[3].track.restrictions.reason).toBe('market');
+    expect(z.items[3].item.is_playable).toBe(false);
+    expect(z.items[3].item.restrictions.reason).toBe('market');
   });
 
   it('utworów cudzej playlisty obserwowanej nie da się odczytać (A2)', async () => {

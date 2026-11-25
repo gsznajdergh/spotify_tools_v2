@@ -2,16 +2,23 @@
  * Szkielet aplikacji — podkładka pod F00-KA1, które sprawdza się ręcznie.
  *
  * Test nie potrzebuje przeglądarki: widoki zwracają HTML jako tekst.
+ *
+ * Zmiana z 25.11.2026 (sesja F02): F00-KA1 mówi teraz o 5 kafelkach, bo E1
+ * pokazuje tylko playlisty do edycji — cudza obserwowana zniknęła z ekranu
+ * (A2, `docs/plan.md` 2.16). Spotify nadal zwraca ją w `GET /me/playlists`,
+ * więc pierwszy test sprawdza oba stany: pełną listę z atrapy i to, co po
+ * odfiltrowaniu trafia na ekran.
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { wlaczAtrape } from '../src/atrapa/fetch.js';
 import { ustawToken, zapomnijToken } from '../src/spotify/zapytania.js';
 import { wczytajPlaylistyDoSzkieletu } from '../src/main.js';
+import { wczytajPlaylisty } from '../src/spotify/playlisty.js';
 import { widokE1, liczbaUtworow } from '../src/widoki/e1.js';
 import { widokE0 } from '../src/widoki/e0.js';
 
-describe('F00-KA1 · E1 pokazuje 6 kafelków playlist w trybie atrapy', () => {
+describe('F00-KA1 · E1 pokazuje 5 kafelków playlist do edycji w trybie atrapy', () => {
   let atrapa;
 
   beforeEach(() => {
@@ -24,27 +31,32 @@ describe('F00-KA1 · E1 pokazuje 6 kafelków playlist w trybie atrapy', () => {
     zapomnijToken();
   });
 
-  it('wczytuje 6 playlist: 5 do edycji i 1 cudzą', async () => {
-    const { playlisty } = await wczytajPlaylistyDoSzkieletu();
-    expect(playlisty).toHaveLength(6);
-    expect(playlisty.filter((p) => p.mozliwaEdycja)).toHaveLength(5);
-    expect(playlisty.filter((p) => !p.mozliwaEdycja)).toHaveLength(1);
+  it('z 6 playlist konta na E1 trafia 5 — tylko te do edycji (A2)', async () => {
+    const pelna = (await wczytajPlaylistyDoSzkieletu()).playlisty;
+    expect(pelna).toHaveLength(6);
+    expect(pelna.filter((p) => !p.mozliwaEdycja)).toHaveLength(1);
+
+    const naEkranie = await wczytajPlaylisty();
+    expect(naEkranie).toHaveLength(5);
+    expect(naEkranie.every((p) => p.mozliwaEdycja)).toBe(true);
   });
 
-  it('rysuje 6 kafelków z nazwami playlist', async () => {
-    const { playlisty } = await wczytajPlaylistyDoSzkieletu();
+  it('rysuje 5 kafelków z nazwami playlist', async () => {
+    const playlisty = await wczytajPlaylisty();
     const html = widokE1({ playlisty });
-    expect((html.match(/data-playlista="/g) ?? [])).toHaveLength(6);
+    expect((html.match(/data-playlista="/g) ?? [])).toHaveLength(5);
     for (const nazwa of ['Poranek', 'Trening', 'Wieczór', 'Podróże', 'Skupienie']) {
       expect(html).toContain(nazwa);
     }
+    expect(html).not.toContain('Playlista innej osoby');
   });
 
-  it('cudza playlista ma dopisek zamiast liczby utworów (A2)', async () => {
-    const { playlisty } = await wczytajPlaylistyDoSzkieletu();
-    const cudza = playlisty.find((p) => !p.mozliwaEdycja);
-    expect(cudza.liczbaUtworow).toBeNull();
-    expect(widokE1({ playlisty })).toContain('Playlista innej osoby — nie można jej sprawdzić');
+  it('cudza playlista dostaje dopisek z A2 — widok musi to umieć', () => {
+    // Na E1 takiej playlisty już nie ma, ale widok nie może się na niej wywrócić.
+    const html = widokE1({
+      playlisty: [{ id: 'pl-cudza', nazwa: 'Mgła i beton', liczbaUtworow: null, mozliwaEdycja: false }],
+    });
+    expect(html).toContain('Playlista innej osoby — nie można jej sprawdzić');
   });
 
   it('własne playlisty pokazują liczbę utworów w poprawnej odmianie', () => {

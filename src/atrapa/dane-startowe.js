@@ -339,7 +339,9 @@ function zbudujPlayliste(uklad) {
     collaborative: false,
     public: false,
     snapshot_id: `v-${uklad.id}-0001`,
-    tracks: { total: uklad.ile },
+    // Liczbę utworów Spotify podaje w polu `items` (sprawdzone na prawdziwym
+    // koncie 25.11.2026 — docs/plan.md 2.17), nie w `tracks`.
+    items: { total: uklad.ile },
     _pozycje: pozycje,
     _utworyDoOdczytu: true,
   };
@@ -441,9 +443,9 @@ export function daneStartowe() {
     collaborative: false,
     public: true,
     snapshot_id: 'v-pl-uzytkownika-c-0001',
-    // Spotify w trybie deweloperskim nie zwraca liczby utworów cudzej playlisty (A2),
-    // dlatego na E1 kafelek jest bez liczby, z dopiskiem „Playlista innej osoby…”.
-    tracks: null,
+    // Spotify w trybie deweloperskim nie zwraca liczby utworów cudzej playlisty (A2).
+    // Od 25.11.2026 cudze playlisty obserwowane nie pokazują się na E1 (2.16).
+    items: null,
     _pozycje: [],
     _utworyDoOdczytu: false,
   };

@@ -21,6 +21,7 @@ import { daneStartowe, niedostepnyUtwor, utwor } from '../src/atrapa/dane-starto
 import { ustawToken, zapomnijToken } from '../src/spotify/zapytania.js';
 import {
   LIMIT_STRONY,
+  POLA_POZYCJI,
   czyTrwaWczytywanie,
   market,
   wczytajPlaylisty,
@@ -29,12 +30,15 @@ import {
 } from '../src/spotify/playlisty.js';
 import {
   RODZAJ_POZYCJI,
+  czyLiczySieDoLicznika,
   czyNiedostepny,
+  naPozycje,
+  utworPozycji,
   licznikNiedostepnych,
   niedostepnePozycje,
   rodzajPozycji,
 } from '../src/spotify/dostepnosc.js';
-import { widokE1, liczbaUtworow, odmianaPlaylist } from '../src/widoki/e1.js';
+import { widokE1, iloscUtworow, liczbaUtworow, odmianaPlaylist } from '../src/widoki/e1.js';
 
 const TOKEN = 'atrapa-token-dostepu';
 
@@ -150,7 +154,7 @@ describe('F02-KA1 · licznik na danych startowych z F00', () => {
     const dane = daneStartowe();
     const cudza = dane.playlisty.find((p) => p.id === dane.obserwowanaId);
     cudza.collaborative = true;
-    cudza.tracks = { total: 0 };
+    cudza.items = { total: 0 };
     cudza._utworyDoOdczytu = true;
     wlacz(dane);
 
@@ -268,7 +272,7 @@ describe('F02-KA2 · playlista z 501 utworami (stronicowanie)', () => {
       collaborative: false,
       public: false,
       snapshot_id: 'v-pl-duza-0001',
-      tracks: { total: ILE },
+      items: { total: ILE },
       _pozycje: pozycje,
       _utworyDoOdczytu: true,
     });
@@ -415,6 +419,32 @@ describe('F02 · przypadki brzegowe z karty', () => {
     expect(atrapa.zapisy).toEqual([]);
   });
 
+  it('gdy Spotify odmówi odczytu WSZYSTKICH playlist, nie pokazujemy licznika 0 bez słowa', async () => {
+    wlacz();
+    // Odmowa bez ograniczenia do jednej playlisty — dotyczy każdej.
+    atrapa.scenariusz('odmowa-uprawnien', { sciezka: '/items' });
+
+    const wynik = await wczytajWszystko({ odczekaj });
+
+    expect(wynik.licznik).toBe(0);
+    expect(wynik.blad).not.toBeNull();
+    expect(wynik.blad.ponowienie).toBe(true);
+    expect(widokE1({ playlisty: wynik.playlisty, licznik: 0, blad: wynik.blad })).toContain('Spróbuj ponownie');
+  });
+
+  it('gdy odmowa dotyczy jednej playlisty, reszta wczytuje się normalnie', async () => {
+    const dane = wlacz();
+    atrapa.scenariusz('odmowa-uprawnien', { playlista: 'pl-poranek' });
+
+    const wynik = await wczytajWszystko({ odczekaj });
+    const poranek = wynik.playlisty.find((p) => p.id === 'pl-poranek');
+
+    expect(poranek.pominieta).toBe(true);
+    expect(wynik.blad).toBeNull();
+    expect(wynik.licznik).toBeGreaterThan(0);
+    expect(wynik.licznik).toBeLessThanOrEqual(oczekiwanyLicznik(dane));
+  });
+
   it('playlista bez utworów: kafelek „0 utworów” i licznik bez zmian', async () => {
     const dane = daneStartowe();
     dane.playlisty.push({
@@ -424,7 +454,7 @@ describe('F02 · przypadki brzegowe z karty', () => {
       collaborative: false,
       public: false,
       snapshot_id: 'v-pl-pusta-0001',
-      tracks: { total: 0 },
+      items: { total: 0 },
       _pozycje: [],
       _utworyDoOdczytu: true,
     });
@@ -500,6 +530,36 @@ describe('F02 · przypadki brzegowe z karty', () => {
     expect(poWczytaniu).not.toContain('aria-disabled="true"');
   });
 
+  it('własna playlista bez liczby utworów od Spotify pokazuje liczbę wczytanych pozycji', async () => {
+    // Na prawdziwym koncie Spotify nie podaje liczby utworów nawet dla
+    // własnych playlist (sprawdzone 25.11.2026), a dopisek z A2 należy się
+    // tylko cudzym playlistom.
+    const dane = daneStartowe();
+    // Spotify nie podaje liczby utworów ani w `items`, ani w `tracks`.
+    for (const playlista of dane.playlisty) { playlista.items = null; playlista.tracks = null; }
+    wlacz(dane);
+
+    const { playlisty } = await wczytajWszystko({ odczekaj });
+    const poranek = playlisty.find((p) => p.id === 'pl-poranek');
+
+    expect(poranek.liczbaUtworow).toBeNull();
+    expect(iloscUtworow(poranek)).toBe(poranek.pozycje.length);
+
+    const html = widokE1({ playlisty });
+    expect(html).not.toContain('Playlista innej osoby');
+    expect(html).toContain(`${poranek.pozycje.length} utworów`);
+  });
+
+  it('playlisty, której nie udało się odczytać, nie opisujemy liczbą „0 utworów”', () => {
+    const pominieta = {
+      id: 'pl-x', nazwa: 'Współtworzona', liczbaUtworow: null, mozliwaEdycja: true,
+      wczytana: true, pominieta: true, pozycje: [],
+    };
+    expect(iloscUtworow(pominieta)).toBeNull();
+    expect(liczbaUtworow(null)).toBe('');
+    expect(widokE1({ playlisty: [pominieta] })).not.toContain('0 utworów');
+  });
+
   it('długa nazwa playlisty ma pełną nazwę w podpowiedzi', () => {
     const nazwa = 'Bardzo długa nazwa playlisty, która nie zmieści się w kafelku';
     const html = widokE1({ playlisty: [{ id: 'pl-x', nazwa, liczbaUtworow: 3 }] });
@@ -525,7 +585,7 @@ describe('F02 · przypadki brzegowe z karty', () => {
         collaborative: false,
         public: false,
         snapshot_id: `v-${id}-0001`,
-        tracks: { total: 0 },
+        items: { total: 0 },
         _pozycje: [],
         _utworyDoOdczytu: true,
       });
@@ -538,5 +598,62 @@ describe('F02 · przypadki brzegowe z karty', () => {
 
     const strony = atrapa.zapytania.filter((z) => z.sciezka === '/v1/me/playlists');
     expect(strony).toHaveLength(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe('F02 · kształt odpowiedzi Spotify (sprawdzone na prawdziwym koncie 25.11.2026)', () => {
+  // Te testy pilnują nazw pól, na których poległa pierwsza wersja karty:
+  // kod czytał `track` i `tracks.total`, a Spotify oddaje `item` i
+  // `items.total` (docs/plan.md 2.17). Atrapa odpowiada już jak Spotify,
+  // a kod przyjmuje oba warianty, więc nie zależymy od jednej nazwy.
+
+  it('utwór pozycji czytamy z pola „item”, a gdy go nie ma — z „track”', () => {
+    const utwor = { id: 'tr-1', uri: 'spotify:track:tr-1', name: 'Coś', is_playable: false };
+
+    expect(utworPozycji({ is_local: false, item: utwor })).toBe(utwor);
+    expect(utworPozycji({ is_local: false, track: utwor })).toBe(utwor);
+    expect(utworPozycji({ is_local: false })).toBeNull();
+    expect(utworPozycji(null)).toBeNull();
+  });
+
+  it('pozycja w kształcie prawdziwego Spotify daje niedostępny utwór', () => {
+    const pozycja = {
+      is_local: false,
+      item: {
+        type: 'track', id: 'tr-1', uri: 'spotify:track:tr-1', name: 'Coś',
+        is_playable: false, restrictions: { reason: 'market' },
+        artists: [{ name: 'Ktoś' }], album: { name: 'Album', release_date: '2011-05-01' },
+      },
+    };
+    const wynik = naPozycje(pozycja, 1);
+
+    expect(wynik.rodzaj).toBe(RODZAJ_POZYCJI.UTWOR);
+    expect(wynik.utwor.dostepny).toBe(false);
+    expect(wynik.utwor.powodNiedostepnosci).toBe('market');
+    expect(wynik.utwor.rok).toBe(2011);
+    expect(czyLiczySieDoLicznika(pozycja)).toBe(true);
+  });
+
+  it('parametr fields prosi o utwór pod oboma nazwami', () => {
+    expect(POLA_POZYCJI).toContain('item(');
+    expect(POLA_POZYCJI).toContain('track(');
+    expect(POLA_POZYCJI).toContain('is_playable');
+  });
+
+  it('atrapa oddaje pozycje tak jak Spotify: w polu „item”', async () => {
+    wlacz();
+    const { playlisty } = await wczytajWszystko({ odczekaj });
+    const poranek = playlisty.find((p) => p.id === 'pl-poranek');
+
+    expect(poranek.liczbaUtworow).toBe(poranek.pozycje.length);
+    expect(niedostepnePozycje(poranek).length).toBeGreaterThan(0);
+  });
+
+  it('odcinek podcastu rozpoznajemy też po polu „episode”', () => {
+    const odcinek = { is_local: false, item: { episode: true, uri: 'spotify:episode:e1', is_playable: false } };
+    expect(rodzajPozycji(odcinek)).toBe(RODZAJ_POZYCJI.ODCINEK_PODCASTU);
+    expect(czyLiczySieDoLicznika(odcinek)).toBe(false);
   });
 });

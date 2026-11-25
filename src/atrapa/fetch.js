@@ -308,7 +308,14 @@ export function wlaczAtrape({ uzytkownik = 'uzytkownik-a', dane = daneStartowe()
           // Cudzej playlisty obserwowanej nie da się odczytać w trybie deweloperskim (A2).
           return blad(403, 'Insufficient client scope');
         }
-        const pozycje = _pozycje.map((p) => ({ ...p, track: wedlugMarket(p.track, market) }));
+        // Spotify oddaje utwór pozycji w polu `item`, nie `track` (sprawdzone na
+        // prawdziwym koncie 25.11.2026 — docs/plan.md 2.17). Wewnątrz atrapy
+        // trzymamy go dalej pod nazwą `track`: to jej własny magazyn, a nie
+        // kształt API. Przemianowanie dzieje się tutaj, na granicy odpowiedzi.
+        const pozycje = _pozycje.map(({ track, ...reszta }) => ({
+          ...reszta,
+          item: wedlugMarket(track, market),
+        }));
         return odpowiedz(stronicuj(pozycje, { limit, offset, adres: `/playlists/${idPlaylisty}/items` }));
       }
 
@@ -328,7 +335,7 @@ export function wlaczAtrape({ uzytkownik = 'uzytkownik-a', dane = daneStartowe()
         if (pozycja === undefined || pozycja === null) _pozycje.push(...nowe);
         else _pozycje.splice(pozycja, 0, ...nowe);
         playlista.snapshot_id = nastepnaWersja(playlista.snapshot_id);
-        playlista.tracks = { total: _pozycje.length };
+        playlista.items = { total: _pozycje.length };
         return odpowiedz({ snapshot_id: playlista.snapshot_id }, { status: 201 });
       }
 
@@ -352,7 +359,7 @@ export function wlaczAtrape({ uzytkownik = 'uzytkownik-a', dane = daneStartowe()
           }
         }
         playlista.snapshot_id = nastepnaWersja(playlista.snapshot_id);
-        playlista.tracks = { total: _pozycje.length };
+        playlista.items = { total: _pozycje.length };
         return odpowiedz({ snapshot_id: playlista.snapshot_id });
       }
     }
