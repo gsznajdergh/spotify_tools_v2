@@ -9,11 +9,10 @@ AGENTS.md · docs/specyfikacja.md: sekcja 5 (E1), sekcja 6 (Playlista, Pozycja, 
 Po zalogowaniu użytkownik widzi wszystkie swoje playlisty i jedną liczbę: ile niedostępnych utworów jest na playlistach, które może poprawić.
 
 ## Zachowanie
-1. Po zalogowaniu aplikacja wczytuje wszystkie playlisty użytkownika (własne, współtworzone, obserwowane) i utwory playlist, które może edytować, ze wskaźnikiem postępu „Sprawdzono 12 z 40 playlist” (A6).
+1. Po zalogowaniu aplikacja wczytuje wszystkie playlisty użytkownika, które może edytować (własne — prywatne i publiczne — oraz współtworzone), i ich utwory, ze wskaźnikiem postępu „Sprawdzono 12 z 40 playlist” (A6). Brzmienie z 25.11.2026: wcześniej punkt obejmował też playlisty obserwowane (A2, `docs/plan.md` 2.16).
 2. Potem E1: ścieżka nawigacji „Playlisty”, siatka kafelków (nazwa, liczba utworów) i przycisk „Utwory niedostępne” z licznikiem.
-3. Cudze playlisty obserwowane są na E1 bez liczby utworów, z dopiskiem z A2 (kryterium w F03-KA2).
-4. Przycisk „Odśwież” na E1 wczytuje wszystko ponownie (A6).
-5. Sposób wykrywania niedostępności ustala Faza A (R1); karta nie zgaduje go na własną rękę.
+3. Przycisk „Odśwież” na E1 wczytuje wszystko ponownie (A6).
+4. Sposób wykrywania niedostępności ustala Faza A (R1); karta nie zgaduje go na własną rękę.
 
 ## Dane
 Czyta Playlistę (identyfikator, nazwa, liczba utworów, możliwa edycja, wersja, rodzaj), Pozycję na playliście i Utwór (dostępny). Licznik = liczba Pozycji z utworem niedostępnym na playlistach z „możliwa edycja = tak”, bez plików lokalnych i odcinków podcastów (A2, A8); wyliczany, nie zapisywany. Aplikacja czyta tylko dane zalogowanego konta.

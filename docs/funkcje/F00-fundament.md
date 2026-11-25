@@ -26,7 +26,7 @@ Dane startowe atrapy (DEC-19), wyłącznie fikcyjne:
 - Dla każdego niedostępnego utworu atrapa wyszukiwania ma od 2 do 5 dostępnych wersji (jak w prototypie) oraz wersje niedostępne, które F05 ma odfiltrować.
 
 ## Kryteria akceptacji
-- F00-KA1 [ręcznie]: Gdy właściciel uruchomi aplikację lokalnie poleceniem z README, to widzi E0 albo — w trybie atrapy — E1 z 6 playlistami (5 własnych i 1 cudza obserwowana); po F09 dodatkowo kafelek „Polubione utwory” na początku, razem 7 kafelków.
+- F00-KA1 [ręcznie]: Gdy właściciel uruchomi aplikację lokalnie poleceniem z README, to widzi E0 albo — w trybie atrapy — E1 z 5 playlistami do edycji; po F09 dodatkowo kafelek „Polubione utwory” na początku, razem 6 kafelków. (Brzmienie z 25.11.2026: cudza playlista obserwowana nie pokazuje się na E1 — A2 i `docs/plan.md` 2.16. Wcześniej kryterium mówiło o 6 kafelkach, w tym jednej cudzej.)
 - F00-KA2 [test]: Gdy w folderze jest plik `.env`, to `git status` go nie pokazuje, a `.env.example` jest śledzony.
 - F00-KA3 [ręcznie]: Gdy agent spróbuje odczytać `.env`, to narzędzie odmawia.
 - F00-KA4 [test]: Gdy testy zostaną uruchomione jednym poleceniem, to korzystają z atrapy i żadne wywołanie nie idzie do prawdziwego Spotify (N3).
