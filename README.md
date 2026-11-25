@@ -15,7 +15,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 | F00 | Fundament i zabezpieczenia | MVP-1 | gotowa | — |
 | F01 | Logowanie i wylogowanie przez Spotify | MVP-1 | gotowa | — |
 | F02 | Playlisty i licznik niedostępnych | MVP-1 | gotowa | sprawdzona na prawdziwym koncie 25.11.2026 |
-| F03 | Playlista i lista utworów niedostępnych | MVP-1 | do zrobienia | — |
+| F03 | Playlista i lista utworów niedostępnych | MVP-1 | gotowa | atrybucja Spotify w stopce E2 i E3 |
 | F04 | Lista utworów niedostępnych | — | scalona z F03 (DEC-5) | — |
 | F05 | Wyszukiwanie zamienników | MVP-1 | do zrobienia | — |
 | F06 | Zapis zamiany na playliście | MVP-1 | do zrobienia | [uzupełnia: Faza C — docs/weryfikacja/F06.md] |
@@ -102,7 +102,9 @@ Testy korzystają wyłącznie z atrapy Spotify. Każde wywołanie sieci poza atr
 
 **Co widać po karcie F02:** ekran „Playlisty” z kafelkami playlist, które możesz poprawić, i przycisk „Utwory niedostępne” z licznikiem. Na danych demonstracyjnych dla Użytkownika A to 5 kafelków i licznik 12.
 
-**Co jeszcze nie działa po karcie F02:** ekrany playlisty, listy niedostępnych i wyboru zamiennika (E2, E3, E4 — karty F03, F05, F06), odsłuch (F07), Polubione utwory (F09). Przycisk „Utwory niedostępne” już liczy, ale prowadzi na razie do ekranu „W budowie”.
+**Co widać po karcie F03:** kafelki playlist są klikalne i prowadzą na ekran playlisty (E2) z numerem, tytułem, wykonawcą, albumem i rokiem. Utwory niedostępne są tam oznaczone etykietą „Niedostępny” i mają przycisk „Zamień”. Przycisk „Utwory niedostępne” otwiera listę wszystkich niedostępnych pozycji ze wszystkich Twoich playlist (E3) — na danych demonstracyjnych 11 wierszy przy liczniku 12, bo jeden utwór stoi dwa razy na tej samej playliście i ma jeden wiersz z dopiskiem o dwóch wystąpieniach. Z obu ekranów „Zamień” prowadzi na ekran wyboru zamiennika. W stopce E2 i E3 jest logo Spotify — tego wymagają wytyczne przy pokazywaniu danych ze Spotify.
+
+**Co jeszcze nie działa po karcie F03:** wybór zamiennika i zapis (E4 — karty F05 i F06), odsłuch (F07), Polubione utwory (F09). „Zamień” otwiera ekran wyboru zamiennika, ale jest on na razie pusty — wersje utworu dochodzą w karcie F05.
 
 ## Dokumentacja
 - Brief, prototyp i testy prototypu: docs/brief.md, prototyp/prototyp_v4.html, docs/wnioski-z-testow.md

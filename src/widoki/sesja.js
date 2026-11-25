@@ -3,6 +3,10 @@
  * dopisek z A16, nagłówek z nazwą konta i przyciskiem „Wyloguj” oraz dialog
  * „Sesja wygasła” (design.md, sekcja 13).
  *
+ * Karta F03 dokłada do stopki atrybucję Spotify: pełne logo (znak plus napis)
+ * na ekranach, które pokazują metadane ze Spotify — E2 i E3 (F03-KA8,
+ * docs/plan.md 2.12 i sekcja 10 P4). Od karty F05 korzysta z niej także E4.
+ *
  * Teksty komunikatów są przepisane z karty F01 co do znaku — tak wymaga
  * design.md, sekcja 13 („Teksty komunikatów są w kartach funkcji”).
  */
@@ -10,16 +14,58 @@
 /** Dopisek wymagany przez A16 — na E0 i w stopce każdego ekranu. */
 export const DOPISEK_A16 = 'Nieoficjalne narzędzie, niezwiązane ze Spotify';
 
+/**
+ * Atrybucja Spotify (F03-KA8).
+ *
+ * Plik `public/spotify-logo-zielone.svg` powstał z oficjalnego
+ * `logo/full-logo-framed.svg` z materiałów Spotify dla deweloperów: zdjęta
+ * została szara ramka (to ilustracja pola ochronnego z wytycznych, nie część
+ * logo), kadr przycięty do samego znaku, a kolor zmieniony z czerni na
+ * oficjalną zieleń `#1ED760` — czyli na wariant, który Spotify dopuszcza.
+ * Kształtów nie ruszaliśmy.
+ *
+ * Zieleni wolno użyć wyłącznie na czarnym albo białym tle, dlatego stopka
+ * z logo ma własne czarne tło (`--color-bg-outer`), a nie tło strony
+ * `#121212` — decyzja właściciela z 25.11.2026.
+ *
+ * Szerokość 140 px jest wpisana w znacznik, bo wytyczne wymagają co najmniej
+ * 70 px, a kryterium F03-KA8 sprawdza właśnie zadeklarowaną szerokość.
+ */
+export const LOGO_SPOTIFY = {
+  adres: '/spotify-logo-zielone.svg',
+  szerokosc: 140,
+  wysokosc: 39,
+};
+
+/**
+ * Stopka ekranu.
+ *
+ * @param {object} opcje
+ * @param {boolean} opcje.logo — czy dołożyć atrybucję Spotify. Włączone na
+ *   ekranach z metadanymi ze Spotify (E2, E3); na E0 i E1 zostaje sam dopisek
+ *   z A16, bo karta F03 obejmuje tylko te dwa ekrany.
+ */
+export function stopka({ logo = false } = {}) {
+  // Samo logo, bez linku: link „Otwórz w Spotify” należy do karty F05 (F05-KA6).
+  const atrybucja = logo
+    ? `
+      <img class="stopka__logo" src="${LOGO_SPOTIFY.adres}" alt="Spotify"
+           width="${LOGO_SPOTIFY.szerokosc}" height="${LOGO_SPOTIFY.wysokosc}" />`
+    : '';
+
+  return `
+    <footer class="stopka${logo ? ' stopka--z-logo' : ''}">
+      ${atrybucja}
+      <p class="stopka__dopisek">${DOPISEK_A16}</p>
+    </footer>`;
+}
+
 /** Komunikaty nieudanego logowania (karta F01: F01-KA2 i przypadki brzegowe). */
 export const KOMUNIKATY_LOGOWANIA = {
   odmowa: 'Bez dostępu do playlist aplikacja nie może działać.',
   blad: 'Nie udało się zalogować. Spróbuj ponownie.',
   'brak-polaczenia': 'Brak połączenia ze Spotify. Sprawdź internet i spróbuj ponownie.',
 };
-
-export function stopka() {
-  return `<p class="stopka">${DOPISEK_A16}</p>`;
-}
 
 /**
  * Nagłówek z nazwą wyświetlaną konta i przyciskiem „Wyloguj”

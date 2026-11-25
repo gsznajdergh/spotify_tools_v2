@@ -15,6 +15,9 @@
  * i sprawdza to test F00-KA1. Kafelek „Polubione utwory” na początku listy
  * i ich udział w liczniku dochodzą w karcie F09.
  *
+ * Karta F03 zrobiła kafelki klikalnymi: każdy jest linkiem na E2 pod adresem
+ * `#playlista/<id>` (uwaga właściciela z 25.11.2026, docs/plan.md sekcja 9).
+ *
  * Widok zwraca HTML jako tekst i nie dotyka DOM — dzięki temu testy nie
  * potrzebują przeglądarki, a ekran rysuje się w jednym miejscu (main.js).
  */
@@ -152,11 +155,22 @@ function kafelek(playlista) {
     ? 'Playlista innej osoby — nie można jej sprawdzić'
     : liczbaUtworow(iloscUtworow(playlista));
 
-  return `
-      <li class="karta ${cudza ? 'karta--cudza' : ''}" data-playlista="${tekst(playlista.id)}">
+  const srodek = `
         <div class="karta__okladka" aria-hidden="true">♪</div>
         <p class="karta__nazwa" title="${tekst(playlista.nazwa)}">${tekst(playlista.nazwa)}</p>
-        <p class="karta__opis">${tekst(opis)}</p>
+        <p class="karta__opis">${tekst(opis)}</p>`;
+
+  // Kafelek prowadzi na E2 (karta F03 punkt 1). Zwykły link, a nie przycisk:
+  // działa Ctrl+klik i „otwórz w nowej karcie”, a router i tak słucha zmiany
+  // adresu. Cudzej playlisty nie otwieramy — nie ma czego na niej pokazać (A2).
+  const tresc = cudza
+    ? srodek
+    : `<a class="karta__link" href="#playlista/${tekst(playlista.id)}">${srodek}
+        </a>`;
+
+  return `
+      <li class="karta ${cudza ? 'karta--cudza' : ''}" data-playlista="${tekst(playlista.id)}">
+        ${tresc}
       </li>`;
 }
 

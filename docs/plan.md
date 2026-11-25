@@ -219,7 +219,7 @@ Narzędzia: Vite (praca lokalna i build), Vitest (testy, `npm test`). Oba bez ko
 | F00 | Fundament i zabezpieczenia | MVP-1 | **zbudowana 25.11.2026** | atrapa na poziomie `fetch` (D15); adres powrotu `127.0.0.1` w README (D13); nazwy zmiennych w `.env.example` (sekcja 3); akcent miętowy `#3fe0b0` (DEC-18 punkt 4) |
 | F01 | Logowanie i wylogowanie | MVP-1 | **zbudowana 25.11.2026** | PKCE (D1), `sessionStorage` (D2), wariant „odnawianie bez utraty ekranu” dla F01-KA5, lista uprawnień (D17); dane konta tylko w pamięci modułu, nie w `sessionStorage` (D18); logowanie w trybie atrapy bez wyjścia z przeglądarki (D19) |
 | F02 | Playlisty i licznik | MVP-1 | **zbudowana i sprawdzona na prawdziwym koncie 25.11.2026** | wykrywanie przez `is_playable` z `market` (D3, D4); zakaz zapytań o pojedyncze utwory (D11); `fields` i `limit=50`; obsługa 429 z `Retry-After`; ścieżka nawigacji weszła tu, nie w F03 (D21p); brak pola `is_playable` = utwór dostępny (D22p); E1 pokazuje tylko playlisty do edycji, cudze obserwowane znikają — decyzja właściciela z 25.11.2026 (2.16); prawdziwe nazwy pól `item` i `items.total` (2.17) |
-| F03 | Playlista i lista niedostępnych | MVP-1 | **gotowa do budowy** | bez zmian; cudza playlista nie zwraca liczby utworów, co samo spełnia F03-KA2 |
+| F03 | Playlista i lista niedostępnych | MVP-1 | **zbudowana 25.11.2026** | kafelki E1 klikalne; E2 i E3 z pełnej listy wierszy bez stronicowania (D23f); scalanie powtórzeń w obrębie playlisty (DEC-20); F03-KA2 przeredagowane na zabezpieczenie wejścia adresem (D24f); atrybucja Spotify w stopce E2 i E3 (D25f) |
 | F05 | Wyszukiwanie zamienników | MVP-1 | **gotowa do budowy** | `limit=10`, do 3 stron, drugie zapytanie jako tryb awaryjny (D5, D6) |
 | F06 | Zapis zamiany | MVP-1 | **gotowa do budowy** (DEC-20 zatwierdzona, zmiany wpisane do specyfikacji i kart) | kolejność dodaj→usuń (D7); `snapshot_id` dla A5 (D9); powtórzony utwór — wszystkie wystąpienia naraz (D8) |
 | F07 | Odsłuch w aplikacji | MVP-2 | **gotowa do budowy** | R8 na TAK: Premium, `streaming`, bez e-maila; test N3 musi dopuszczać domeny Spotify (2.7); P3 do sprawdzenia ręcznie |
@@ -273,12 +273,24 @@ Co powstało: `src/spotify/playlisty.js` (odczyt, stronicowanie, `market`, `fiel
 
 **Karta F02 zamknięta 25.11.2026.** Właściciel potwierdził: `npm test` przechodzi, poprawka jest w commicie, a na prawdziwym koncie licznik i kafelki działają — czyli F02-KA5 i punkt kontrolny z sekcji 5 („licznik na prawdziwym koncie”) są zaliczone. Oba learningi zapisane w `.trail/learnings`.
 
-**Otwarte, do rozstrzygnięcia na starcie F03:**
-1. F03-KA2 — czy kryterium „cudzej playlisty nie można otworzyć” zostaje jako zabezpieczenie na wejście adresem `#playlista/<cudza>`, czy je wykreślamy (2.16, punkt 5).
-2. D21p, D22p i D23p z 2.15 — czekają na numery DEC od właściciela.
-3. Kafelki na E1 mają być klikalne (uwaga właściciela z 25.11.2026) — to wejście na E2, czyli pierwsza rzecz w F03.
+**Punkty otwarte na starcie F03 — rozstrzygnięte 25.11.2026:**
+1. F03-KA2 zostaje jako zabezpieczenie wejścia adresem `#playlista/<id>` (decyzja właściciela; nowe brzmienie wpisane do karty — D24f).
+2. D21p, D22p i D23p z 2.15 — **nadal czekają na numery DEC od właściciela**. Nie blokowały budowy F03.
+3. Kafelki na E1 są klikalne — zrobione.
 
-**Następna karta: F03 Playlista i lista niedostępnych.** Zaczyna od trzech punktów otwartych powyżej, a pierwszą rzeczą do zbudowania są klikalne kafelki prowadzące na E2. Z F02 dostaje gotowe pozycje playlist z numerami od 1, rodzajem pozycji (utwór / plik lokalny / odcinek podcastu) i polem `powodNiedostepnosci`, funkcję `niedostepnePozycje()` dla pojedynczej playlisty oraz ścieżkę nawigacji do rozbudowy o klikalne poziomy (D21p).
+**Stan po sesji F03 (25.11.2026).** Kafelek na E1 jest linkiem na `#playlista/<id>`. E2 pokazuje pozycje playlisty w kolejności ze Spotify (numer, tytuł, wykonawca, album, rok); utwory niedostępne mają etykietę „Niedostępny” i przycisk „Zamień”, pliki lokalne i odcinki podcastów zostają zwykłymi wierszami bez „Zamień” (A8). E3 pokazuje niedostępne pozycje ze wszystkich playlist do edycji, w kolejności playlist z E1 i numerów pozycji, z powtórzeniami scalonymi w obrębie jednej playlisty (DEC-20). „Zamień” na E2 i cały wiersz E3 (przycisk, więc Tab i Enter działają same) prowadzą na E4, który na razie pokazuje tylko ścieżkę nawigacji i komunikat — wersje dochodzą w F05. Na danych startowych: 12 pozycji, 11 wierszy na E3.
+
+Co powstało: `src/widoki/e2.js`, `src/widoki/e3.js`, `src/widoki/e4.js` (zalążek pod F05), `public/spotify-logo-zielone.svg`, `testy/f03-playlista-i-niedostepne.test.js` (F03-KA1…KA8 i przypadki brzegowe). Zmienione: `src/widoki/e1.js` (kafelek jako link), `src/widoki/sesja.js` (stopka z atrybucją), `src/main.js` (trasy `#playlista/<id>`, `#niedostepne`, `#zamiennik/<id>/<numer>/<skad>`, akcja „zamien”, wczytanie danych przy wejściu prosto z adresu), `src/style/app.css` (wiersze E2 i E3, stopka z logo, kafelek jako link).
+
+**Decyzja planu (D23f) — duże listy bez stronicowania.** Karta F03 zostawiała planowi sposób wyświetlania playlist z kilkuset utworami, a plan tego nie rozstrzygał. Właściciel wybrał 25.11.2026 rysowanie wszystkich wierszy od razu. Powód: przeglądarka radzi sobie z kilkuset wierszami, ścieżka nawigacji i nagłówek tabeli są przyklejone, a stronicowanie i wirtualizacja dokładają sterowanie i psują dostępność z klawiatury. Odrzucone: strony po 50 pozycji; wirtualizacja. Do rewizji, gdyby na prawdziwym koncie wyszła playlista, przy której widać zacinanie.
+
+**Decyzja planu (D24f) — F03-KA2 zostaje jako zabezpieczenie.** Cudzych playlist nie ma na E1 (2.16), więc kryterium w starym brzmieniu spełniało się samo. Właściciel wybrał 25.11.2026 zachowanie go: wejście adresem `#playlista/<id>` na playlistę bez prawa edycji pokazuje komunikat z A2 i nie rysuje listy utworów. Powód: adres można wkleić albo mieć w zakładkach, a kilka linii kodu jest tańsze niż pusty ekran bez wyjaśnienia. Odrzucone: wykreślenie kryterium z karty.
+
+**Decyzja planu (D25f) — stopka z atrybucją ma własne czarne tło.** Wytyczne Spotify pozwalają na zielone logo wyłącznie na czarnym albo białym tle, a tło aplikacji to `#121212`. Właściciel wybrał 25.11.2026 czarną stopkę (`--color-bg-outer`) z zielonym logo zamiast wersji jednobarwnej białej na tle aplikacji. Plik `public/spotify-logo-zielone.svg` powstał z oficjalnego `logo/full-logo-framed.svg`: zdjęta ramka pola ochronnego, kadr przycięty do znaku, kolor zmieniony z czerni na `#1ED760`; kształtów nie ruszano. Szerokość zadeklarowana w znaczniku to 140 px przy wymaganych 70 px.
+
+**Rozbieżność do rozstrzygnięcia przez właściciela.** Karta F03 wymaga logo „w stopce każdego ekranu z metadanymi ze Spotify”, ale kryterium F03-KA8 wymienia tylko E2 i E3. E1 też pokazuje metadane ze Spotify — nazwy playlist i liczby utworów — a stopki z logo nie ma. Nie dokładałem go sam, bo karta tego nie obejmuje. Do decyzji: dopisać E1 do F03-KA8, czy zostawić atrybucję tam, gdzie są utwory.
+
+**Następna karta: F05 Wyszukiwanie zamienników.** Dostaje z F03 gotowe wejście na E4 z obu ekranów razem z informacją, skąd przyszedł użytkownik (`data-skad`, trasa `#zamiennik/<id>/<numer>/<skad>`), ścieżkę nawigacji w obu wariantach i wspólny element stopki z atrybucją do włączenia na E4 (`stopka({ logo: true })`, F05-KA6).
 
 ---
 

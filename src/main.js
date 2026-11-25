@@ -31,20 +31,16 @@ import {
 import { czyTrwaWczytywanie, wczytajPlaylisty, wczytajWszystko } from './spotify/playlisty.js';
 import { widokE0 } from './widoki/e0.js';
 import { widokE1 } from './widoki/e1.js';
-import { dialogSesjaWygasla, KOMUNIKATY_LOGOWANIA, naglowekKonta, stopka } from './widoki/sesja.js';
+import { widokE2 } from './widoki/e2.js';
+import { widokE3 } from './widoki/e3.js';
+import { widokE4 } from './widoki/e4.js';
+import { dialogSesjaWygasla, KOMUNIKATY_LOGOWANIA } from './widoki/sesja.js';
 
 /** Czy aplikacja działa na atrapie. */
 export function trybAtrapy() {
   const zmienne = typeof import.meta !== 'undefined' ? (import.meta.env ?? {}) : {};
   return String(zmienne.VITE_TRYB_ATRAPY ?? '').toLowerCase() === 'tak';
 }
-
-/** Ekrany, które powstaną w kolejnych kartach. */
-const EKRANY_W_BUDOWIE = {
-  '#playlista': 'Ekran playlisty (E2) powstaje w karcie F03.',
-  '#niedostepne': 'Lista utworów niedostępnych (E3) powstaje w karcie F03.',
-  '#zamiennik': 'Wybór zamiennika (E4) powstaje w kartach F05 i F06.',
-};
 
 /** Stan ekranu logowania: co pokazać nad przyciskiem po nieudanej próbie. */
 const stanLogowaniaNaEkranie = { blad: null, ponownie: false };
@@ -118,20 +114,68 @@ export async function narysuj(element, adres = '#logowanie') {
     return;
   }
 
-  if (trasa in EKRANY_W_BUDOWIE) {
-    element.innerHTML = `
-      ${naglowekKonta(kontoWSesji())}
-      <h1 class="tytul-strony">W budowie</h1>
-      <div class="komunikat komunikat--informacja" role="status">
-        <span class="komunikat__ikona" aria-hidden="true">i</span>
-        <p class="komunikat__tresc">${EKRANY_W_BUDOWIE[trasa]}</p>
-      </div>
-      ${stopka()}`;
+  // E2, E3 i E4 czytają to, co wczytało E1. Po wejściu prosto z adresu
+  // (zakładka, odświeżenie strony) stanu jeszcze nie ma — wtedy wczytujemy
+  // wszystko tak samo jak na E1, z postępem na ekranie (karta F03).
+  if (trasa === '#playlista' || trasa === '#niedostepne' || trasa === '#zamiennik') {
+    await upewnijSieZeWczytane(element);
+    const czesci = adres.split('/');
+
+    if (trasa === '#playlista') {
+      element.innerHTML = widokE2({
+        playlista: znajdzPlayliste(czesci[1]),
+        konto: kontoWSesji(),
+      });
+      return;
+    }
+
+    if (trasa === '#niedostepne') {
+      element.innerHTML = widokE3({ playlisty: stanE1.playlisty, konto: kontoWSesji() });
+      return;
+    }
+
+    const numer = Number(czesci[2]);
+    element.innerHTML = widokE4({
+      playlista: znajdzPlayliste(czesci[1]),
+      numer: Number.isFinite(numer) ? numer : null,
+      skad: czesci[3] === 'e3' ? 'e3' : 'e2',
+      konto: kontoWSesji(),
+    });
     return;
   }
 
   // Zalogowany, ale adres nie wskazuje żadnego ekranu — idziemy na playlisty.
   await pokazPlaylisty(element);
+}
+
+/** Playlista ze stanu E1 po identyfikatorze z adresu; `null`, gdy jej nie ma. */
+export function znajdzPlayliste(id) {
+  if (!id) return null;
+  return stanE1.playlisty.find((p) => p.id === id) ?? null;
+}
+
+/**
+ * Dla ekranów, które tylko czytają dane z E1: wczytuje je, jeśli ich nie ma.
+ * Gdy wczytywanie już trwa, nie startuje drugiego (tak samo jak „Odśwież”).
+ */
+async function upewnijSieZeWczytane(element) {
+  if (stanE1.playlisty.length > 0) return;
+  if (czyTrwaWczytywanie()) return;
+  await pokazPlaylisty(element);
+}
+
+/**
+ * Przejście na inny ekran z wpisem w historii przeglądarki — dzięki temu
+ * „wstecz” wraca na poprzedni ekran (W2). Ekran rysuje `hashchange`.
+ * `ustawTrase` z `replaceState` zostaje tam, gdzie wpisu w historii być nie
+ * powinno: po logowaniu (F01-KA3).
+ */
+async function idzDo(element, trasa) {
+  if (typeof window === 'undefined' || window.location.hash === trasa) {
+    await narysuj(element, trasa);
+    return;
+  }
+  window.location.hash = trasa;
 }
 
 /** Rysuje E1 ze stanu, który trzyma `stanE1`. */
@@ -293,9 +337,17 @@ async function kliknieto(element, cel) {
   }
 
   if (akcja === 'niedostepne') {
-    // E3 powstaje w karcie F03; na razie prowadzi do ekranu „W budowie”.
-    ustawTrase('#niedostepne');
-    await narysuj(element, '#niedostepne');
+    await idzDo(element, '#niedostepne');
+    return;
+  }
+
+  // „Zamień” na E2 oraz kliknięcie albo Enter na wierszu E3 (karta F03 punkt 4).
+  // `data-skad` niesie informację, z którego ekranu przyszedł użytkownik —
+  // E4 buduje z niej ścieżkę nawigacji (F03-KA3, F03-KA6).
+  if (akcja === 'zamien') {
+    const { playlista, numer, skad } = cel.dataset;
+    if (!playlista || !numer) return;
+    await idzDo(element, `#zamiennik/${playlista}/${numer}/${skad === 'e3' ? 'e3' : 'e2'}`);
     return;
   }
 

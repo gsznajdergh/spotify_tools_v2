@@ -1,5 +1,5 @@
 # F03 · Playlista i lista utworów niedostępnych
-**Status:** do zrobienia · **Priorytet:** MVP-1 · **Złożoność:** średnia → poziom Średni — dwa ekrany z danych wczytanych w F02, bez nowego połączenia i bez zapisu
+**Status:** zbudowana 25.11.2026 · **Priorytet:** MVP-1 · **Złożoność:** średnia → poziom Średni — dwa ekrany z danych wczytanych w F02, bez nowego połączenia i bez zapisu
 **Zależy od:** F02 · **Źródło:** brief (Ekrany 2–3), W1, W2, prototyp E2 i E3, A2, A7, A8, DEC-1, DEC-5, `docs/plan.md` sekcja 10 P4 (atrybucja, zgoda właściciela 25.11.2026)
 
 ## Do przeczytania
@@ -20,7 +20,7 @@ Czyta Playlistę i Pozycje wczytane w F02; niczego nie zmienia. Wystąpienia teg
 
 ## Kryteria akceptacji
 - F03-KA1 [test]: Gdy użytkownik otworzy „Poranek” z danych startowych, to pozycje 4, 12 i 20 są oznaczone jako niedostępne z „Zamień”, a pozostałe 22 są zwykłe.
-- F03-KA2 [test]: Gdy na E1 jest cudza playlista obserwowana, to ma dopisek „Playlista innej osoby — nie można jej sprawdzić” i nie otwiera E2 (A2).
+- F03-KA2 [test]: Gdy użytkownik wejdzie adresem `#playlista/<id>` na playlistę, której nie może edytować, to E2 pokazuje „Playlista innej osoby — nie można jej sprawdzić” i nie pokazuje jej utworów (A2). *Przeredagowane 25.11.2026 za zgodą właściciela: cudzych playlist nie ma już na E1 (`docs/plan.md` 2.16), więc kryterium pilnuje jedynego wejścia, jakie zostało — wklejonego adresu.*
 - F03-KA3 [test]: Gdy użytkownik kliknie „Zamień” na pozycji 12, to trafia na E4 ze ścieżką „Playlisty › Poranek › Wybierz zamiennik”.
 - F03-KA4 [test]: Gdy dane startowe mają 12 niedostępnych pozycji na playlistach, to E3 pokazuje 11 wierszy, a utwór stojący dwa razy na Podróżach ma jeden wiersz z dopiskiem „2 wystąpienia (pozycje 15 i 25)” (A7, DEC-20).
 - F03-KA5 [test]: Gdy nie ma niedostępnych utworów, to E3 pokazuje „Nie masz niedostępnych utworów. Wszystkie utwory na Twoich playlistach działają.” i „Wróć do playlist”.
@@ -32,7 +32,7 @@ Czyta Playlistę i Pozycje wczytane w F02; niczego nie zmienia. Wystąpienia teg
 - Plik lokalny na Skupieniu (pozycja 13): zwykły wiersz bez „Zamień”, nie ma go na E3 (A8).
 - Każdy poziom ścieżki nawigacji poza bieżącym jest klikalny; ścieżka zostaje widoczna przy przewijaniu (W2).
 - Niedostępność rozpoznawalna nie tylko kolorem: etykieta i przycisk (sekcja 9).
-- Długa playlista (kilkaset utworów): przewijanie bez utraty ścieżki nawigacji; sposób wyświetlania dużych list ustala plan.
+- Długa playlista (kilkaset utworów): przewijanie bez utraty ścieżki nawigacji. Sposób wyświetlania: wszystkie wiersze rysowane od razu, bez stronicowania i bez wirtualizacji — decyzja właściciela z 25.11.2026 (`docs/plan.md`, D23f).
 
 ## Ochrona danych
 Poziom P0, funkcja nie dotyka danych osobowych poza treścią konta użytkownika. Testy na danych startowych z F00.

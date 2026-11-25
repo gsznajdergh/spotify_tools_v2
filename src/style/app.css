@@ -209,6 +209,38 @@ body { color-scheme: dark; }
   border-top: 1px solid rgba(255, 255, 255, .1);
 }
 
+.stopka__dopisek { margin: 0; }
+
+/*
+ * Stopka z atrybucją Spotify (E2, E3 — F03-KA8).
+ *
+ * Czarne tło nie jest ozdobą: zielonego logo Spotify wolno użyć wyłącznie na
+ * czarnym albo białym tle, a tło aplikacji to #121212. Stopka wychodzi poza
+ * padding treści (ujemne marginesy, tak samo jak ścieżka nawigacji), żeby
+ * czarny pas sięgał krawędzi i logo stało na jednolitym tle.
+ *
+ * Odstęp wokół logo to pole ochronne z wytycznych Spotify — logo nie może się
+ * stykać z tekstem ani z krawędzią.
+ */
+.stopka--z-logo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  background: var(--color-bg-outer);
+  border-top: 0;
+  border-radius: var(--radius-md);
+  margin: var(--space-8) calc(-1 * var(--space-6)) calc(-1 * var(--space-6));
+  padding: var(--space-6);
+}
+
+.stopka__logo {
+  display: block;
+  height: auto;
+  width: 140px;
+}
+
 /* --- Pasek konta: nazwa wyświetlana i „Wyloguj” (karta F01, punkt 3) --- */
 
 .pasek-konta {
@@ -403,3 +435,202 @@ a.sciezka__poziom:focus-visible {
 }
 
 .stan-pusty__tresc { margin: 0; color: var(--color-text-subdued); }
+
+
+/* --- Kafelek playlisty jako link na E2 (karta F03 punkt 1) --- */
+
+.karta__link {
+  color: inherit;
+  display: block;
+  text-decoration: none;
+}
+
+.karta__link:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* --- E2: lista utworów playlisty (design.md sekcja 6: Wiersz utworu) --- */
+
+.lista-utworow { margin-bottom: var(--space-8); }
+
+.lista-utworow__pozycje {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wiersz {
+  align-items: center;
+  border-radius: var(--radius-xs);
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: 40px minmax(0, 3fr) minmax(0, 2fr) 56px 104px;
+  min-height: 56px;
+  padding: var(--space-2) var(--space-4);
+}
+
+.lista-utworow__pozycje .wiersz:hover { background: var(--color-surface-2); }
+
+/* Nagłówek tabeli: przyklejony pod ścieżką nawigacji (design.md sekcja 6). */
+.wiersz--naglowek {
+  border-bottom: 1px solid rgba(255, 255, 255, .1);
+  color: var(--color-text-subdued);
+  font-size: var(--text-meta);
+  min-height: 36px;
+  position: sticky;
+  top: 48px;
+  background: var(--color-bg);
+  z-index: 1;
+}
+
+.wiersz__numer {
+  color: var(--color-text-subdued);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.wiersz__tytul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.wiersz__nazwa {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiersz__wykonawca,
+.wiersz__album,
+.wiersz__rok {
+  color: var(--color-text-subdued);
+  font-size: var(--text-meta);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiersz__wykonawca { flex-basis: 100%; }
+
+.wiersz__rok { font-variant-numeric: tabular-nums; }
+
+.wiersz__akcja { text-align: right; }
+
+/*
+ * Utwór niedostępny (design.md sekcja 6, zmiana z 23.11.2026):
+ * NIE przyciemniamy wiersza kryciem — tekst przy 40% nie spełnia WCAG AA,
+ * a tutaj niedostępne utwory są główną treścią. Zamiast tego metadane
+ * w kolorze drugorzędnym plus etykieta i przycisk, czyli informacja
+ * rozpoznawalna nie tylko kolorem (specyfikacja, sekcja 9).
+ */
+.wiersz--niedostepny .wiersz__nazwa { color: var(--color-text-subdued); }
+
+.znacznik {
+  border-radius: var(--radius-pill);
+  font-size: var(--text-meta);
+  font-weight: 700;
+  padding: 2px var(--space-2);
+  white-space: nowrap;
+}
+
+.znacznik--niedostepny {
+  background: var(--color-surface-3);
+  color: var(--color-negative);
+}
+
+/* --- E3: wszystkie niedostępne utwory (karta F03 punkt 3) --- */
+
+.lista-niedostepnych { margin-bottom: var(--space-8); }
+
+.lista-niedostepnych__pozycje {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wiersz-nd {
+  align-items: center;
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(140px, 1fr);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-4);
+  text-align: left;
+  width: 100%;
+}
+
+.wiersz-nd--naglowek {
+  border-bottom: 1px solid rgba(255, 255, 255, .1);
+  color: var(--color-text-subdued);
+  font-size: var(--text-meta);
+  min-height: 36px;
+  position: sticky;
+  top: 48px;
+  background: var(--color-bg);
+  z-index: 1;
+}
+
+/* Cały wiersz jest przyciskiem: Tab go znajduje, Enter i spacja otwierają E4. */
+.wiersz-nd--klikalny {
+  background: none;
+  border: 0;
+  border-radius: var(--radius-xs);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.wiersz-nd--klikalny:hover { background: var(--color-surface-2); }
+
+.wiersz-nd--klikalny:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
+}
+
+.wiersz-nd__tytul {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wiersz-nd__nazwa {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiersz-nd__wykonawca,
+.wiersz-nd__playlista {
+  color: var(--color-text-subdued);
+  font-size: var(--text-meta);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiersz-nd__pozycja {
+  display: flex;
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
+}
+
+.wiersz-nd__wystapienia {
+  color: var(--color-text-subdued);
+  font-size: var(--text-meta);
+}
+
+/* Na wąskim ekranie kolumny schodzą pod siebie — nic się nie ucina. */
+@media (max-width: 720px) {
+  .wiersz { grid-template-columns: 32px minmax(0, 1fr) 104px; }
+  .wiersz__album,
+  .wiersz__rok,
+  .wiersz--naglowek { display: none; }
+  .wiersz-nd { grid-template-columns: minmax(0, 1fr) minmax(96px, auto); }
+  .wiersz-nd__playlista { grid-column: 1 / -1; }
+  .wiersz-nd--naglowek { display: none; }
+}
