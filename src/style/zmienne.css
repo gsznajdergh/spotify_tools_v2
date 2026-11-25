@@ -1,0 +1,46 @@
+/*
+ * Zmienne wyglądu — przeniesione z design.md, sekcja 10.
+ *
+ * Akcent (DEC-18 punkt 4): własny odcień zieleni, inny niż w logo Spotify.
+ * Wybrany przez właściciela 25.11.2026: miętowy #3fe0b0 (odcień 162° wobec 141°
+ * w logo Spotify), hover #2ec79a. Kontrast czarnego tekstu: 12,5:1 i 9,8:1 —
+ * wymóg karty to co najmniej 4,5:1. Zielonego używamy tylko dla JEDNEGO
+ * głównego działania na ekranie (design.md, sekcja 1, zasada 2).
+ *
+ * Rozmiary tekstu według design.md sekcja 3 ze zmianą z DEC-18 punkt 2:
+ * wiersze, przyciski i nawigacja mają co najmniej 16 px, 14 px tylko
+ * drugorzędne metadane (album, rok, czas, dopiski). Nic poniżej 14 px.
+ */
+:root {
+  --color-accent: #3fe0b0;
+  --color-accent-hover: #2ec79a;
+  --color-on-accent: #000;
+  --color-bg: #121212;
+  --color-bg-outer: #000;
+  --color-surface-1: #181818;
+  --color-surface-2: #1f1f1f;
+  --color-surface-3: #252525;
+  --color-text: #fff;
+  --color-text-subdued: #b3b3b3;
+  --color-border: #4d4d4d;
+  --color-border-strong: #7c7c7c;
+  --color-negative: #f3727f;
+  --color-warning: #ffa42b;
+  --color-info: #539df5;
+
+  --font-body: Inter, "Helvetica Neue", Arial, sans-serif;
+  --text-body: 16px;   /* wiersze, przyciski, nawigacja, komunikaty */
+  --text-meta: 14px;   /* tylko drugorzędne metadane */
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-pill: 500px;
+
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px;
+  --space-4: 16px; --space-6: 24px; --space-8: 32px;
+
+  --shadow-elevated: 0 8px 8px rgba(0, 0, 0, .3);
+  --shadow-dialog: 0 8px 24px rgba(0, 0, 0, .5);
+  --ease-fast: 100ms ease-out;
+}

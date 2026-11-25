@@ -1,0 +1,18 @@
+{
+  "name": "spotify-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Narzedzie w przegladarce: zbiera niedostepne utwory z playlist Spotify i podpowiada dostepne wersje",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:obserwuj": "vitest"
+  },
+  "devDependencies": {
+    "vite": "^6.3.0",
+    "vitest": "^3.1.0"
+  }
+}

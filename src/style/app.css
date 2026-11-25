@@ -1,0 +1,209 @@
+/*
+ * Komponenty aplikacji — design.md sekcje 4, 5, 6 i 13.
+ *
+ * W tym pliku jest tylko to, czego potrzebuje szkielet z karty F00:
+ * układ strony, karta playlisty, przyciski, komunikat w treści, skeleton,
+ * ekran logowania i stopka. Wiersz utworu (E2), ścieżka nawigacji, licznik
+ * i pasek postępu dochodzą w kartach F02 i F03.
+ */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--color-bg-outer);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+/* Tylko tryb ciemny (A15). */
+body { color-scheme: dark; }
+
+.aplikacja {
+  background: var(--color-bg);
+  border-radius: var(--radius-md);
+  margin: var(--space-2);
+  min-height: calc(100vh - var(--space-4));
+  padding: var(--space-6);
+}
+
+/* --- Typografia --- */
+
+.tytul-strony {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0 0 var(--space-6);
+}
+
+.tekst-pomocniczy {
+  color: var(--color-text-subdued);
+  margin: 0;
+}
+
+.meta { font-size: var(--text-meta); color: var(--color-text-subdued); }
+
+/* --- Przyciski (design.md sekcja 6) --- */
+
+.przycisk {
+  font: inherit;
+  font-weight: 700;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-8);
+  transition: background var(--ease-fast), border-color var(--ease-fast), transform var(--ease-fast);
+}
+
+.przycisk:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+
+/* Jedyne zielone działanie na ekranie. */
+.przycisk--glowny {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  border: 0;
+}
+.przycisk--glowny:hover { background: var(--color-accent-hover); transform: scale(1.04); }
+.przycisk--glowny:active { transform: scale(0.96); }
+
+.przycisk--drugorzedny {
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+}
+.przycisk--drugorzedny:hover { border-color: var(--color-text); transform: scale(1.04); }
+
+.przycisk[aria-disabled="true"] { opacity: 0.6; cursor: default; transform: none; }
+
+/* --- Siatka i karty playlist (design.md sekcja 4 i 6) --- */
+
+.siatka-playlist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-6);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.karta {
+  background: transparent;
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  transition: background var(--ease-fast);
+}
+.karta:hover { background: var(--color-surface-1); }
+
+.karta__okladka {
+  aspect-ratio: 1;
+  background: var(--color-surface-2);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+  color: var(--color-border-strong);
+  margin-bottom: var(--space-3);
+}
+
+/* Cudza playlista obserwowana, której nie da się sprawdzić (A2). */
+.karta--cudza .karta__okladka { filter: grayscale(1); }
+
+.karta__nazwa {
+  font-size: var(--text-body);
+  font-weight: 700;
+  margin: 0 0 var(--space-1);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.karta__opis {
+  font-size: var(--text-meta);
+  color: var(--color-text-subdued);
+  margin: 0;
+}
+
+/* --- Komunikat w treści (design.md sekcja 13) --- */
+
+.komunikat {
+  background: var(--color-surface-1);
+  border-left: 4px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-4);
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.komunikat__ikona { flex: 0 0 20px; font-size: 20px; line-height: 1.2; }
+.komunikat__tresc { margin: 0; }
+
+.komunikat--ostrzezenie { border-left-color: var(--color-warning); }
+.komunikat--ostrzezenie .komunikat__ikona { color: var(--color-warning); }
+.komunikat--informacja { border-left-color: var(--color-info); }
+.komunikat--informacja .komunikat__ikona { color: var(--color-info); }
+.komunikat--blad { border-left-color: var(--color-negative); }
+.komunikat--blad .komunikat__ikona { color: var(--color-negative); }
+
+/* --- Skeleton: prostokąty z pulsowaniem, bez spinnerów (design.md sekcja 6) --- */
+
+.skeleton {
+  background: var(--color-surface-2);
+  border-radius: var(--radius-sm);
+  animation: pulsowanie 1.5s ease-in-out infinite;
+}
+
+@keyframes pulsowanie {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+  .przycisk:hover, .przycisk:active { transform: none; }
+}
+
+/* --- Ekran logowania E0 (design.md sekcja 13) --- */
+
+.ekran-logowania {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-6);
+  max-width: 420px;
+  margin: 0 auto;
+  min-height: 70vh;
+  justify-content: center;
+  text-align: center;
+}
+
+.ekran-logowania__logo {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  border: 2px solid var(--color-accent);
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.ekran-logowania .przycisk { width: 100%; }
+
+/* --- Stopka: dopisek wymagany przez A16 --- */
+
+.stopka {
+  color: var(--color-text-subdued);
+  font-size: var(--text-meta);
+  margin-top: var(--space-8);
+  padding-top: var(--space-4);
+  border-top: 1px solid rgba(255, 255, 255, .1);
+}

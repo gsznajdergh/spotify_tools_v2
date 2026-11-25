@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Spotify tools</title>
+    <!--
+      Krój Inter ładujemy z własnego serwera albo z systemu — nie z cudzego CDN.
+      AGENTS.md zabrania skryptów i usług firm trzecich, a zewnętrzny serwer
+      z czcionką widziałby adresy IP użytkowników. Jak dodać Inter lokalnie:
+      README, sekcja „Jak uruchomić lokalnie”.
+    -->
+    <link rel="stylesheet" href="/src/style/zmienne.css" />
+    <link rel="stylesheet" href="/src/style/app.css" />
+  </head>
+  <body>
+    <div id="aplikacja" class="aplikacja"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

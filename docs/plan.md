@@ -170,7 +170,7 @@ Narzędzia: Vite (praca lokalna i build), Vitest (testy, `npm test`). Oba bez ko
 
 | ID | Funkcja | Priorytet | Status | Co doszło po Fazie A |
 |---|---|---|---|---|
-| F00 | Fundament i zabezpieczenia | MVP-1 | **gotowa do budowy** | atrapa na poziomie `fetch` (D15); adres powrotu `127.0.0.1` w README (D13); nazwy zmiennych do `.env.example` (sekcja 3) |
+| F00 | Fundament i zabezpieczenia | MVP-1 | **zbudowana 25.11.2026** | atrapa na poziomie `fetch` (D15); adres powrotu `127.0.0.1` w README (D13); nazwy zmiennych w `.env.example` (sekcja 3); akcent miętowy `#3fe0b0` (DEC-18 punkt 4) |
 | F01 | Logowanie i wylogowanie | MVP-1 | **gotowa do budowy** | PKCE (D1), `sessionStorage` (D2), wariant „odnawianie bez utraty ekranu” dla F01-KA5, lista uprawnień (D17) |
 | F02 | Playlisty i licznik | MVP-1 | **gotowa do budowy** | wykrywanie przez `is_playable` z `market` (D3, D4); zakaz zapytań o pojedyncze utwory (D11); `fields` i `limit=50`; obsługa 429 z `Retry-After` |
 | F03 | Playlista i lista niedostępnych | MVP-1 | **gotowa do budowy** | bez zmian; cudza playlista nie zwraca liczby utworów, co samo spełnia F03-KA2 |
@@ -196,6 +196,10 @@ Po Fazie A realny szacunek rośnie z 5 h 50 min do **ok. 6 h 30 min**: F06 +10 m
 
 - `npm test` uruchamia wszystko; atrapa podstawia `fetch` i odrzuca każdy nieznany adres (F00-KA4, N3).
 - Osobny plik na każdy niezmiennik: `testy/niezmienniki-N1.test.js` … `N6`, plus `N2a`. Tych plików nie zmieniamy przy kolejnych kartach.
+- **Ustalenie z sesji F00 (25.11.2026, decyzja właściciela).** Powyższe dwa zdania są w napięciu: N1, N2, N2a, N4 i N5 sprawdzają zapis zamiany, czyli kod z F06 i F09, więc w F00 nie ma czego sprawdzać.
+  Właściciel wybrał wariant „tylko wykonalne teraz”: F00 zakłada **wyłącznie** `testy/niezmienniki-N3.test.js`, bo N3 da się sprawdzić na samej atrapie.
+  Pozostałe pliki zakłada karta, która buduje sprawdzane zachowanie: **N6 → F01**, **N1 i N5 → F06**, **N2, N2a i N4 → F06 i F09**.
+  Każdy taki plik od chwili założenia zostaje bez zmian. Odrzucone: zakładanie wszystkich siedmiu plików w F00 z pustymi testami `it.todo` — kolejne karty musiałyby je wypełniać, czyli zmieniać.
 - **Liczby w testach biorą się z danych startowych, nie z wpisanej wartości.** Licznik oczekiwany w F02-KA1 liczymy z pliku `dane-startowe.js` (suma niedostępnych pozycji na playlistach do edycji, bez plików lokalnych). Dzięki temu po F09, gdy do licznika wchodzą Polubione, test przechodzi z 12 na 14 bez ręcznego podmieniania oczekiwanej wartości — czyli bez pozornego złamania reguły z `AGENTS.md` (P9).
 - Test N3 od F07 dopuszcza listę domen Spotify (`api.spotify.com`, `accounts.spotify.com`, `sdk.scdn.co` i serwery treści), a nie jeden adres (2.7).
 - Przypadki, które atrapa musi umieć poza DEC-19: 429 z `Retry-After`, 429 z `QUOTA_EXCEEDED`, 403 (konto spoza listy dostępu), 401 (token wygasł), błąd zapisu, zmieniony `snapshot_id`, brak połączenia, błąd odtwarzacza, utwór bez żadnej wersji, wersje niedostępne wśród wyników szukania.
@@ -213,8 +217,14 @@ Lista z sekcji 3 specyfikacji zostaje bez zmian. Faza A dodaje:
 Trail-code jest w repozytorium (`.trail/`), więc wnioski z tej sesji zapiszemy jako learnings, nie tutaj. Proponowana treść (do zapisu po zgodzie właściciela, `trail note --touches docs/plan.md --anyway`) jest w odpowiedzi agenta na końcu sesji; dotyczy dwóch rzeczy: wykrywania niedostępności przez `is_playable` z `market` (plik `src/spotify/dostepnosc.js`) i braku usuwania po numerze pozycji (`src/spotify/zamiana.js`).
 
 ## 9. Następny krok
-Zatwierdź zmiany w specyfikacji, kartach i `AGENTS.md` wypisane w sekcji 10 (DEC-20, A7, N2, N4, F03-KA4, F06-KA1, F06-KA10). Potem: `F00 Fundament` w nowej sesji, polecenie Fazy B z sekcji 13 specyfikacji.
-Zadania właściciela do zrobienia przed F01, z poprawką z Fazy A: zadanie 4 z sekcji 13 — adres powrotu w panelu Spotify to **`http://127.0.0.1:5173/`**, nie `localhost` (2.8).
+**Stan po sesji F00 (25.11.2026).** Szkielet, blokady sekretów, atrapa Spotify z danymi DEC-19, atrapa odtwarzacza, style z własnym akcentem i testy uruchamiane przez `npm test` są gotowe. Co powstało: `index.html`, `src/main.js`, `src/spotify/zapytania.js`, `src/style/zmienne.css`, `src/style/app.css`, `src/widoki/e0.js`, `src/widoki/e1.js`, `src/atrapa/fetch.js`, `src/atrapa/dane-startowe.js`, `src/atrapa/odtwarzacz.js`, `testy/` (4 pliki), `.env.example`, reguły „deny” w `.claude/settings.json`, `package.json`, `vite.config.js`.
+
+**Zadania właściciela przed F01:**
+1. `npm install`, potem `npm test` — testy mają przejść (w sesji F00 nie dało się ich uruchomić, bo środowisko agenta nie miało dostępu do sieci i nie mogło zainstalować Vite ani Vitest).
+2. Zadanie 4 z sekcji 13 specyfikacji, z poprawką z Fazy A: adres powrotu w panelu Spotify to **`http://127.0.0.1:5173/`**, nie `localhost` (2.8).
+3. Zatwierdzić zmiany w specyfikacji, kartach i `AGENTS.md` wypisane w sekcji 10 (DEC-20, A7, N2, N4, F03-KA4, F06-KA1, F06-KA10) — nadal czekają na zgodę.
+
+**Następna karta: F01 Logowanie i wylogowanie przez Spotify.** Z F00 dostaje gotową warstwę zapytań (`src/spotify/zapytania.js` z `ustawOdnawianie()` do podłączenia odnawiania tokenu), ekran E0 bez działającego przycisku i atrapę obsługującą `POST accounts.spotify.com/api/token` oraz scenariusz `token-wygasl`. F01 zakłada `testy/niezmienniki-N6.test.js`.
 
 ---
 
