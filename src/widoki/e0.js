@@ -1,18 +1,58 @@
 /**
  * E0 — ekran logowania (design.md, sekcja 13).
  *
- * W karcie F00 to szkielet: ekran jest, przycisk jest, ale samo logowanie
- * przez Spotify (PKCE, token, wylogowanie) buduje karta F01.
+ * F00 zrobił tu szkielet. Karta F01 podłącza przycisk do logowania przez
+ * Spotify i dokłada komunikaty nieudanego logowania jako „komunikat w treści”
+ * nad przyciskiem — z opcjonalnym przyciskiem „Spróbuj ponownie” przy braku
+ * połączenia (design.md, sekcja 13; karta F01, przypadki brzegowe).
  *
  * Widok zwraca HTML jako tekst, bez dotykania DOM — dzięki temu testy nie
  * potrzebują przeglądarki.
  */
 
-export function widokE0({ blad = null } = {}) {
+import { stopka } from './sesja.js';
+
+/** Konta atrapy do wyboru w trybie atrapy (karta F01, „Jak sprawdzić ręcznie”). */
+const KONTA_ATRAPY = [
+  { id: 'uzytkownik-a', nazwa: 'Użytkownik A' },
+  { id: 'uzytkownik-b', nazwa: 'Użytkownik B' },
+];
+
+/**
+ * @param {object} opcje
+ * @param {string|null} opcje.blad — komunikat nieudanego logowania
+ * @param {boolean} opcje.ponownie — czy pokazać przycisk „Spróbuj ponownie”
+ * @param {boolean} opcje.atrapa — tryb atrapy: wybór konta fikcyjnego
+ * @param {string} opcje.kontoAtrapy — które konto atrapy jest wybrane
+ */
+export function widokE0({
+  blad = null,
+  ponownie = false,
+  atrapa = false,
+  kontoAtrapy = 'uzytkownik-a',
+} = {}) {
+  const przyciskPonow = ponownie
+    ? `<button type="button" class="przycisk przycisk--drugorzedny przycisk--maly" data-akcja="ponow">
+           Spróbuj ponownie
+         </button>`
+    : '';
+
   const komunikat = blad
     ? `<div class="komunikat komunikat--blad" role="alert">
          <span class="komunikat__ikona" aria-hidden="true">!</span>
          <p class="komunikat__tresc">${tekst(blad)}</p>
+         ${przyciskPonow}
+       </div>`
+    : '';
+
+  // Widoczny tylko w trybie atrapy: pozwala sprawdzić N6 (zaloguj A, wyloguj,
+  // zaloguj B) bez dotykania prawdziwego konta. Poza atrapą tego nie ma.
+  const wyborKonta = atrapa
+    ? `<div class="wybor-atrapy">
+         <label class="tekst-pomocniczy" for="konto-atrapy">Tryb atrapy — konto fikcyjne:</label>
+         <select id="konto-atrapy" data-pole="konto-atrapy">
+           ${KONTA_ATRAPY.map((k) => `<option value="${k.id}"${k.id === kontoAtrapy ? ' selected' : ''}>${k.nazwa}</option>`).join('')}
+         </select>
        </div>`
     : '';
 
@@ -27,11 +67,12 @@ export function widokE0({ blad = null } = {}) {
       <button type="button" class="przycisk przycisk--glowny" data-akcja="zaloguj">
         Zaloguj przez Spotify
       </button>
+      ${wyborKonta}
       <p class="tekst-pomocniczy">
         Aplikacja nie ma własnych kont i nic nie przechowuje. Dane Twoich playlist
         zostają w Spotify.
       </p>
-      <p class="stopka">Nieoficjalne narzędzie, niezwiązane ze Spotify</p>
+      ${stopka()}
     </div>
   `;
 }

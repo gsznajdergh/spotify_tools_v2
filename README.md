@@ -13,7 +13,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 | ID | Funkcja | Priorytet | Status | Weryfikacja |
 |---|---|---|---|---|
 | F00 | Fundament i zabezpieczenia | MVP-1 | gotowa | — |
-| F01 | Logowanie i wylogowanie przez Spotify | MVP-1 | do zrobienia | — |
+| F01 | Logowanie i wylogowanie przez Spotify | MVP-1 | gotowa | — |
 | F02 | Playlisty i licznik niedostępnych | MVP-1 | do zrobienia | — |
 | F03 | Playlista i lista utworów niedostępnych | MVP-1 | do zrobienia | — |
 | F04 | Lista utworów niedostępnych | — | scalona z F03 (DEC-5) | — |
@@ -26,6 +26,9 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 ## Zmiany względem specyfikacji
 - F00: krój Inter nie jest ładowany z zewnętrznego serwera z czcionkami, mimo że `design.md` go wymienia. Taki serwer widziałby adresy IP użytkowników, a `AGENTS.md` zabrania usług firm trzecich. Aplikacja używa Inter, jeśli jest w systemie, w przeciwnym razie zapasowego kroju bezszeryfowego; dołożenie Inter lokalnie opisuje sekcja „Jak uruchomić lokalnie”.
 - F00: odcień akcentu wybrany przez właściciela 25.11.2026 (DEC-18 punkt 4): miętowy `#3fe0b0`, hover `#2ec79a`.
+- F01: nazwa konta, kraj i rodzaj konta nie są zapisywane w pamięci przeglądarki — zostają tylko w pamięci modułu i po odświeżeniu strony są czytane ponownie ze Spotify (`docs/plan.md`, D18). W pamięci karty jest wyłącznie token.
+- F01: ekran logowania w trybie atrapy ma dodatkowy wybór konta fikcyjnego (Użytkownik A / Użytkownik B). Bez niego nie da się ręcznie sprawdzić niezmiennika N6 opisanego w karcie F01 (`docs/plan.md`, D19). Poza trybem atrapy tego wyboru nie ma.
+- F01: gdy w `.env` nie ma `VITE_SPOTIFY_CLIENT_ID`, przycisk logowania prowadzi na stronę Spotify z pustym identyfikatorem i Spotify odpowiada błędem. To ustawienie, nie błąd aplikacji — karta F01 nie opisuje komunikatu dla brakującej konfiguracji.
 
 ## Znane ograniczenia
 - Z aplikacji korzysta najwyżej 5 osób (tryb deweloperski Spotify, DEC-14); każdą osobę dodaje ręcznie właściciel w panelu Spotify.
@@ -34,7 +37,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 - W Polubionych utworach nowa wersja pojawia się na górze listy, a nie na miejscu starej (A17).
 - Dopasowanie po tytule może pokazać inny utwór o tym samym tytule; błędną zamianę cofa się w Spotify (R5).
 - Tylko komputer i tryb ciemny; interfejs po polsku.
-- Token w przeglądarce widzi każdy, kto ma dostęp do tego komputera i otwartej karty.
+- Token w przeglądarce widzi każdy, kto ma dostęp do tego komputera i otwartej karty. Token żyje w pamięci jednej karty przeglądarki: zamknięcie karty albo „Wyloguj” go usuwa, a nowa karta wymaga ponownego logowania.
 - Prototyp testowały 2 osoby, bez wyniku dla głównego założenia (R3).
 
 ## Bezpieczeństwo i dane
@@ -69,7 +72,7 @@ VITE_TRYB_ATRAPY=tak
 ```
 
 - `VITE_TRYB_ATRAPY=tak` to **tryb atrapy**: aplikacja pokazuje fikcyjne dane i nie łączy się ze Spotify. W tym trybie `VITE_SPOTIFY_CLIENT_ID` możesz zostawić puste.
-- Żeby połączyć się z prawdziwym Spotify, zmień wartość na `VITE_TRYB_ATRAPY=nie` i wpisz identyfikator aplikacji z panelu Spotify for Developers. Logowanie zaczyna działać po karcie F01.
+- Żeby połączyć się z prawdziwym Spotify, zmień wartość na `VITE_TRYB_ATRAPY=nie` i wpisz identyfikator aplikacji z panelu Spotify for Developers. Adres powrotu w panelu Spotify musi być dokładnie taki sam jak `VITE_SPOTIFY_REDIRECT_URI`.
 - Plik `.env` nigdy nie trafia do repozytorium — pilnuje tego `.gitignore`, a test w `testy/f00-konfiguracja.test.js` to sprawdza.
 
 **3. Uruchom aplikację:**
@@ -78,7 +81,9 @@ VITE_TRYB_ATRAPY=tak
 npm run dev
 ```
 
-Otwórz **http://127.0.0.1:5173/**. Ten dokładny adres jest wymagany: Spotify nie przyjmuje już adresu `localhost`, a adres powrotu w panelu Spotify musi się zgadzać co do znaku. W trybie atrapy zobaczysz ekran „Playlisty” z 6 kafelkami: 5 własnych playlist Użytkownika A (Poranek, Trening, Wieczór, Podróże, Skupienie) i jedną cudzą obserwowaną z dopiskiem „Playlista innej osoby — nie można jej sprawdzić”. Poza trybem atrapy zobaczysz ekran logowania.
+Otwórz **http://127.0.0.1:5173/**. Ten dokładny adres jest wymagany: Spotify nie przyjmuje już adresu `localhost`, a adres powrotu w panelu Spotify musi się zgadzać co do znaku. W trybie atrapy zobaczysz ekran logowania z dodatkowym wyborem konta fikcyjnego (Użytkownik A / Użytkownik B) — ten wybór jest tylko w trybie atrapy. Po kliknięciu „Zaloguj przez Spotify” aplikacja nie wychodzi do Spotify, tylko loguje się na fikcyjnym koncie i pokazuje ekran „Playlisty”: dla Użytkownika A 6 kafelków (Poranek, Trening, Wieczór, Podróże, Skupienie i jedna cudza obserwowana z dopiskiem „Playlista innej osoby — nie można jej sprawdzić”), dla Użytkownika B 2 kafelki. U góry widać nazwę konta i przycisk „Wyloguj”.
+
+Poza trybem atrapy kliknięcie „Zaloguj przez Spotify” prowadzi na stronę Spotify z listą uprawnień. Aplikacja prosi o pięć: odczyt playlist prywatnych i współtworzonych, zmianę playlist prywatnych i publicznych oraz odczyt kraju i rodzaju konta. O e-mail nie prosi nigdy. Uprawnienia do Polubionych utworów dochodzą w karcie F09, a odtwarzanie w F07 — po tych kartach trzeba się raz wylogować i zalogować ponownie, bo Spotify nadaje uprawnienia tylko przy logowaniu.
 
 **4. Uruchom testy** — jednym poleceniem:
 
@@ -92,7 +97,7 @@ Testy korzystają wyłącznie z atrapy Spotify. Każde wywołanie sieci poza atr
 
 **Krój Inter** nie jest ładowany z cudzego serwera, żeby nie wysyłać tam adresów IP użytkowników. Jeśli nie masz go w systemie, aplikacja użyje zapasowego kroju bezszeryfowego. Żeby dołożyć Inter lokalnie: `npm i @fontsource/inter` i import w `src/style/app.css`.
 
-**Co jeszcze nie działa po karcie F00:** logowanie przez Spotify (F01), licznik utworów niedostępnych i wskaźnik wczytywania na ekranie „Playlisty” (F02), ekrany playlisty, listy niedostępnych i wyboru zamiennika (F03, F05, F06), odsłuch (F07), Polubione utwory (F09).
+**Co jeszcze nie działa po karcie F01:** licznik utworów niedostępnych i wskaźnik wczytywania na ekranie „Playlisty” (F02), ekrany playlisty, listy niedostępnych i wyboru zamiennika (F03, F05, F06), odsłuch (F07), Polubione utwory (F09).
 
 ## Dokumentacja
 - Brief, prototyp i testy prototypu: docs/brief.md, prototyp/prototyp_v4.html, docs/wnioski-z-testow.md

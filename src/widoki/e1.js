@@ -2,20 +2,25 @@
  * E1 — lista playlist (specyfikacja, sekcja 5).
  *
  * W karcie F00 to szkielet: kafelki playlist i dopisek dla cudzej playlisty
- * obserwowanej (A2). Przycisk „Utwory niedostępne” z licznikiem, wskaźnik
- * postępu wczytywania i przycisk „Odśwież” dochodzą w karcie F02; kafelek
- * „Polubione utwory” na początku listy dochodzi w F09 (wtedy kafelków jest 7).
+ * obserwowanej (A2). Karta F01 dokłada nagłówek z nazwą wyświetlaną konta
+ * i przyciskiem „Wyloguj” (karta F01, punkt 3). Przycisk „Utwory niedostępne”
+ * z licznikiem, wskaźnik postępu wczytywania i przycisk „Odśwież” dochodzą
+ * w karcie F02; kafelek „Polubione utwory” na początku listy dochodzi w F09
+ * (wtedy kafelków jest 7).
  */
 
-export function widokE1({ playlisty = [] } = {}) {
+import { naglowekKonta, stopka } from './sesja.js';
+
+export function widokE1({ playlisty = [], konto = null } = {}) {
   const kafelki = playlisty.map(kafelek).join('\n');
 
   return `
+    ${naglowekKonta(konto)}
     <h1 class="tytul-strony">Playlisty</h1>
     <ul class="siatka-playlist">
       ${kafelki}
     </ul>
-    <p class="stopka">Nieoficjalne narzędzie, niezwiązane ze Spotify</p>
+    ${stopka()}
   `;
 }
 

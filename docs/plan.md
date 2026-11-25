@@ -137,6 +137,11 @@ Pełna lista po Fazie A, bez ani jednego nadmiarowego:
 **Nie prosimy o:** `user-read-email`, `user-read-recently-played`, `user-top-read`, `user-follow-*`, `ugc-image-upload`, uprawnień do odtwarzacza (`user-modify-playback-state`, `user-read-playback-state`) — SDK ich w tym zastosowaniu nie potrzebuje, bo nie sterujemy cudzymi urządzeniami.
 **Decyzja planu (D17).** F01 prosi o uprawnienia z wierszy F02 i F06 oraz `user-read-private`; `user-library-*` dochodzi w F09, `streaming` w F07. Spotify nadaje uprawnienia tylko przy logowaniu, więc po dodaniu nowego uprawnienia trzeba się wylogować i zalogować ponownie — to trafi do README i do kroków ręcznych tych kart.
 
+### 2.14 Decyzje z sesji F01 (25.11.2026)
+**Decyzja planu (D18) — dane konta tylko w pamięci modułu.** Token dostępu i token odnawiania siedzą w `sessionStorage` tej karty (D2), ale nazwa wyświetlana, kraj i rodzaj konta **nie są tam zapisywane** — zostają w pamięci modułu `src/spotify/logowanie.js` i po odświeżeniu strony są czytane ponownie z `GET /me`. Powód: token przeżywa odświeżenie, więc jedno dodatkowe zapytanie nic nie kosztuje, a po wylogowaniu nie ma czego czyścić poza tokenami — test N6 sprawdza, że w pamięci karty nie ma ani nazwy, ani identyfikatora, ani kraju konta (A10, specyfikacja sekcja 6, minimalizacja).
+**Decyzja planu (D19) — logowanie w trybie atrapy nie wychodzi z przeglądarki.** Przejście na `accounts.spotify.com/authorize` to nawigacja, nie zapytanie `fetch`, więc atrapa (D15) nie jest w stanie go przechwycić. W trybie atrapy aplikacja po kliknięciu „Zaloguj przez Spotify” sama wraca na własny adres z fikcyjnym kodem i dalej idzie dokładnie tą samą ścieżką co na produkcji (odbiór kodu → `POST /api/token` w atrapie → token). E0 w trybie atrapy ma też wybór konta fikcyjnego (Użytkownik A / Użytkownik B) — bez niego nie da się wykonać kroku 3 z „Jak sprawdzić ręcznie” w karcie F01 ani ręcznie sprawdzić N6.
+**Decyzja planu (D20p) — zapytanie o token zostaje w `zapytania.js`.** Wymiana kodu na token i odnawianie idą na `accounts.spotify.com`, nie na Web API, ale wołają `fetch`, więc trafiły do `src/spotify/zapytania.js` jako `zapytajOToken()`. Reguła z sekcji 3 („jedyne miejsce, które wywołuje `fetch`”) zostaje dzięki temu nienaruszona, a bramka N3 w atrapie widzi także te zapytania. Oznaczenie „D20p” (p — propozycja), bo numer DEC-20 jest już zajęty przez decyzję właściciela z sekcji 10; przy akceptacji planu warto nadać mu docelowy numer.
+
 ---
 
 ## 3. Architektura i pliki
@@ -147,7 +152,7 @@ Strona statyczna, bez własnej bazy i bez serwera (DEC-11, D14). Zwykły JavaScr
 |---|---|---|
 | `index.html` | jedna strona, punkt wejścia | F00 |
 | `src/main.js` | start aplikacji, prosty router na adresach z `#` jak w prototypie | F00 |
-| `src/spotify/zapytania.js` | jedyne miejsce, które wywołuje `fetch`: nagłówek z tokenem, obsługa 429 z `Retry-After` i `QUOTA_EXCEEDED`, obsługa 401 (odnowienie tokenu), brak połączenia | F00, F02 |
+| `src/spotify/zapytania.js` | jedyne miejsce, które wywołuje `fetch`: nagłówek z tokenem, obsługa 429 z `Retry-After` i `QUOTA_EXCEEDED`, obsługa 401 (odnowienie tokenu), brak połączenia; od F01 także `zapytajOToken` (wymiana kodu i odnawianie na `accounts.spotify.com`) | F00, F01, F02 |
 | `src/spotify/logowanie.js` | PKCE, `sessionStorage`, wylogowanie, odnawianie | F01 |
 | `src/spotify/playlisty.js` | `GET /me/playlists`, `GET /playlists/{id}/items`, `fields`, stronicowanie, `market` | F02 |
 | `src/spotify/dostepnosc.js` | reguła „niedostępny” (D4), licznik, pomijanie plików lokalnych i podcastów (A8) | F02 |
@@ -156,6 +161,7 @@ Strona statyczna, bez własnej bazy i bez serwera (DEC-11, D14). Zwykły JavaScr
 | `src/spotify/biblioteka.js` | Polubione: odczyt i zapis przez `/me/library` (D16) | F09 |
 | `src/spotify/odtwarzacz.js` | Web Playback SDK, stan odtwarzania, brak Premium | F07 |
 | `src/widoki/e0…e4.js` | ekrany; teksty komunikatów dokładnie z kart | F01–F09 |
+| `src/widoki/sesja.js` | elementy wspólne dla wszystkich ekranów: dopisek A16, pasek konta z „Wyloguj”, dialog „Sesja wygasła”, teksty komunikatów logowania (doszedł w F01) | F01 |
 | `src/widoki/sciezka.js` | ścieżka nawigacji, przyklejona, klikalne poziomy (W2) | F03 |
 | `src/style/zmienne.css`, `src/style/app.css` | zmienne z `design.md` sekcja 10 z własnym akcentem (DEC-18), komponenty z sekcji 6 i 13 | F00 |
 | `src/atrapa/fetch.js`, `src/atrapa/dane-startowe.js`, `src/atrapa/odtwarzacz.js` | atrapa Spotify i odtwarzacza, dane z DEC-19 (D15) | F00 |
@@ -171,7 +177,7 @@ Narzędzia: Vite (praca lokalna i build), Vitest (testy, `npm test`). Oba bez ko
 | ID | Funkcja | Priorytet | Status | Co doszło po Fazie A |
 |---|---|---|---|---|
 | F00 | Fundament i zabezpieczenia | MVP-1 | **zbudowana 25.11.2026** | atrapa na poziomie `fetch` (D15); adres powrotu `127.0.0.1` w README (D13); nazwy zmiennych w `.env.example` (sekcja 3); akcent miętowy `#3fe0b0` (DEC-18 punkt 4) |
-| F01 | Logowanie i wylogowanie | MVP-1 | **gotowa do budowy** | PKCE (D1), `sessionStorage` (D2), wariant „odnawianie bez utraty ekranu” dla F01-KA5, lista uprawnień (D17) |
+| F01 | Logowanie i wylogowanie | MVP-1 | **zbudowana 25.11.2026** | PKCE (D1), `sessionStorage` (D2), wariant „odnawianie bez utraty ekranu” dla F01-KA5, lista uprawnień (D17); dane konta tylko w pamięci modułu, nie w `sessionStorage` (D18); logowanie w trybie atrapy bez wyjścia z przeglądarki (D19) |
 | F02 | Playlisty i licznik | MVP-1 | **gotowa do budowy** | wykrywanie przez `is_playable` z `market` (D3, D4); zakaz zapytań o pojedyncze utwory (D11); `fields` i `limit=50`; obsługa 429 z `Retry-After` |
 | F03 | Playlista i lista niedostępnych | MVP-1 | **gotowa do budowy** | bez zmian; cudza playlista nie zwraca liczby utworów, co samo spełnia F03-KA2 |
 | F05 | Wyszukiwanie zamienników | MVP-1 | **gotowa do budowy** | `limit=10`, do 3 stron, drugie zapytanie jako tryb awaryjny (D5, D6) |
@@ -198,7 +204,7 @@ Po Fazie A realny szacunek rośnie z 5 h 50 min do **ok. 6 h 30 min**: F06 +10 m
 - Osobny plik na każdy niezmiennik: `testy/niezmienniki-N1.test.js` … `N6`, plus `N2a`. Tych plików nie zmieniamy przy kolejnych kartach.
 - **Ustalenie z sesji F00 (25.11.2026, decyzja właściciela).** Powyższe dwa zdania są w napięciu: N1, N2, N2a, N4 i N5 sprawdzają zapis zamiany, czyli kod z F06 i F09, więc w F00 nie ma czego sprawdzać.
   Właściciel wybrał wariant „tylko wykonalne teraz”: F00 zakłada **wyłącznie** `testy/niezmienniki-N3.test.js`, bo N3 da się sprawdzić na samej atrapie.
-  Pozostałe pliki zakłada karta, która buduje sprawdzane zachowanie: **N6 → F01**, **N1 i N5 → F06**, **N2, N2a i N4 → F06 i F09**.
+  Pozostałe pliki zakłada karta, która buduje sprawdzane zachowanie: **N6 → F01** (założony 25.11.2026: `testy/niezmienniki-N6.test.js`), **N1 i N5 → F06**, **N2, N2a i N4 → F06 i F09**.
   Każdy taki plik od chwili założenia zostaje bez zmian. Odrzucone: zakładanie wszystkich siedmiu plików w F00 z pustymi testami `it.todo` — kolejne karty musiałyby je wypełniać, czyli zmieniać.
 - **Liczby w testach biorą się z danych startowych, nie z wpisanej wartości.** Licznik oczekiwany w F02-KA1 liczymy z pliku `dane-startowe.js` (suma niedostępnych pozycji na playlistach do edycji, bez plików lokalnych). Dzięki temu po F09, gdy do licznika wchodzą Polubione, test przechodzi z 12 na 14 bez ręcznego podmieniania oczekiwanej wartości — czyli bez pozornego złamania reguły z `AGENTS.md` (P9).
 - Test N3 od F07 dopuszcza listę domen Spotify (`api.spotify.com`, `accounts.spotify.com`, `sdk.scdn.co` i serwery treści), a nie jeden adres (2.7).
@@ -217,14 +223,17 @@ Lista z sekcji 3 specyfikacji zostaje bez zmian. Faza A dodaje:
 Trail-code jest w repozytorium (`.trail/`), więc wnioski z tej sesji zapiszemy jako learnings, nie tutaj. Proponowana treść (do zapisu po zgodzie właściciela, `trail note --touches docs/plan.md --anyway`) jest w odpowiedzi agenta na końcu sesji; dotyczy dwóch rzeczy: wykrywania niedostępności przez `is_playable` z `market` (plik `src/spotify/dostepnosc.js`) i braku usuwania po numerze pozycji (`src/spotify/zamiana.js`).
 
 ## 9. Następny krok
-**Stan po sesji F00 (25.11.2026).** Szkielet, blokady sekretów, atrapa Spotify z danymi DEC-19, atrapa odtwarzacza, style z własnym akcentem i testy uruchamiane przez `npm test` są gotowe. Co powstało: `index.html`, `src/main.js`, `src/spotify/zapytania.js`, `src/style/zmienne.css`, `src/style/app.css`, `src/widoki/e0.js`, `src/widoki/e1.js`, `src/atrapa/fetch.js`, `src/atrapa/dane-startowe.js`, `src/atrapa/odtwarzacz.js`, `testy/` (4 pliki), `.env.example`, reguły „deny” w `.claude/settings.json`, `package.json`, `vite.config.js`.
+**Stan po sesji F01 (25.11.2026).** Logowanie przez Spotify działa: PKCE z `code_challenge` S256, lista uprawnień z D17 (5 pozwoleń), wymiana kodu na token, odnawianie tokenu podłączone pod obsługę 401 w `zapytania.js`, „Wyloguj” czyszczące pamięć karty, dialog „Sesja wygasła” jako zachowanie awaryjne. Co powstało: `src/spotify/logowanie.js`, `src/widoki/sesja.js`, `testy/f01-logowanie.test.js`, `testy/niezmienniki-N6.test.js`; zmienione: `src/main.js` (przepływ logowania i router), `src/spotify/zapytania.js` (`zapytajOToken`), `src/widoki/e0.js` (działający przycisk, komunikaty, wybór konta atrapy), `src/widoki/e1.js` (pasek konta), `src/style/app.css` (pasek konta, dialog).
 
-**Zadania właściciela przed F01:**
-1. `npm install`, potem `npm test` — testy mają przejść (w sesji F00 nie dało się ich uruchomić, bo środowisko agenta nie miało dostępu do sieci i nie mogło zainstalować Vite ani Vitest).
-2. Zadanie 4 z sekcji 13 specyfikacji, z poprawką z Fazy A: adres powrotu w panelu Spotify to **`http://127.0.0.1:5173/`**, nie `localhost` (2.8).
-3. Zatwierdzić zmiany w specyfikacji, kartach i `AGENTS.md` wypisane w sekcji 10 (DEC-20, A7, N2, N4, F03-KA4, F06-KA1, F06-KA10) — nadal czekają na zgodę.
+**Czego F01 nie ruszał:** atrapy z F00 (obsługiwała już `POST /api/token` i scenariusz `token-wygasl`), danych startowych, istniejących testów F00 i N3 — żaden oczekiwany wynik nie został zmieniony.
 
-**Następna karta: F01 Logowanie i wylogowanie przez Spotify.** Z F00 dostaje gotową warstwę zapytań (`src/spotify/zapytania.js` z `ustawOdnawianie()` do podłączenia odnawiania tokenu), ekran E0 bez działającego przycisku i atrapę obsługującą `POST accounts.spotify.com/api/token` oraz scenariusz `token-wygasl`. F01 zakłada `testy/niezmienniki-N6.test.js`.
+**Zadania właściciela przed F02:**
+1. `npm test` — sesja F01 nie miała dostępu do powłoki na komputerze właściciela ani do sieci, więc testy uruchamia właściciel. Oczekiwane: wszystkie przechodzą, w tym 2 nowe pliki F01.
+2. Sprawdzenie ręczne z karty F01 (4 kroki), w tym logowanie na prawdziwym koncie po zadaniu 4 z sekcji 13 specyfikacji — adres powrotu `http://127.0.0.1:5173/`, identyfikator aplikacji w `.env`.
+3. Zatwierdzić decyzje z sesji F01 (D18, D19, D20p w 2.14) oraz — nadal otwarte — zmiany wypisane w sekcji 10 (DEC-20, A7, N2, N4, F03-KA4, F06-KA1, F06-KA10).
+4. Pamiętać o D17: uprawnienia nadaje Spotify tylko przy logowaniu, więc po karcie F07 (`streaming`) i F09 (`user-library-*`) trzeba się wylogować i zalogować ponownie.
+
+**Następna karta: F02 Playlisty i licznik niedostępnych.** Z F01 dostaje gotową sesję (`kontoWSesji()` z krajem konta potrzebnym do `market`, D3) i działające odnawianie tokenu.
 
 ---
 

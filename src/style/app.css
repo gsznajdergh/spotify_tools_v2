@@ -207,3 +207,80 @@ body { color-scheme: dark; }
   padding-top: var(--space-4);
   border-top: 1px solid rgba(255, 255, 255, .1);
 }
+
+/* --- Pasek konta: nazwa wyświetlana i „Wyloguj” (karta F01, punkt 3) --- */
+
+.pasek-konta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.pasek-konta__nazwa {
+  margin: 0;
+  font-weight: 700;
+}
+
+/* Mniejszy przycisk drugorzędny: pasek konta i „Spróbuj ponownie” w komunikacie. */
+.przycisk--maly {
+  min-height: 36px;
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--text-body);
+}
+
+/* Przycisk w komunikacie stoi po prawej (design.md, sekcja 13). */
+.komunikat .przycisk--maly { margin-left: auto; flex: 0 0 auto; }
+
+/* --- Dialog „Sesja wygasła” (design.md, sekcje 6 i 13) --- */
+
+.tlo-dialogu {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .7);
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+}
+
+.dialog {
+  background: var(--color-surface-1);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-dialog);
+  padding: var(--space-8);
+  width: min(540px, 100%);
+}
+
+.dialog__tytul {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0 0 var(--space-4);
+}
+
+.dialog__tresc { margin: 0 0 var(--space-6); }
+
+.dialog__akcje {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+/* --- Wybór konta atrapy na E0: widoczny tylko w trybie atrapy --- */
+
+.wybor-atrapy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-meta);
+}
+
+.wybor-atrapy select {
+  font: inherit;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+  padding: var(--space-1) var(--space-2);
+  min-height: 36px;
+}

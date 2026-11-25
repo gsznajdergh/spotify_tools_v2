@@ -2,7 +2,9 @@
  * Jedyne miejsce w aplikacji, które wywołuje `fetch` (docs/plan.md, sekcja 3).
  *
  * Tu jest: nagłówek z tokenem, obsługa 429 z `Retry-After` i `QUOTA_EXCEEDED`,
- * obsługa 401 (odnowienie tokenu) i braku połączenia. Dzięki temu atrapa
+ * obsługa 401 (odnowienie tokenu) i braku połączenia. Od karty F01 także
+ * zapytanie o token (`zapytajOToken`), bo i ono woła `fetch` — reguła „jedyne
+ * miejsce z `fetch`” zostaje w ten sposób nienaruszona. Dzięki temu atrapa
  * podstawiona pod `fetch` obsługuje w testach dokładnie ten sam kod, co produkcja.
  *
  * Ochrona danych (N3): token jedzie wyłącznie w nagłówku `Authorization`.
@@ -11,6 +13,9 @@
  */
 
 export const ADRES_API = 'https://api.spotify.com/v1';
+
+/** Punkt wymiany kodu na token (F01, PKCE — docs/plan.md, 2.1). */
+export const ADRES_TOKENU = 'https://accounts.spotify.com/api/token';
 
 let token = null;
 let odnowTokenu = null;
@@ -196,6 +201,37 @@ export async function zapytaj(sciezka, {
   if (metoda !== 'GET') throw new BladZapisu(status);
 
   throw new BladSpotify('Nie udało się odczytać danych ze Spotify.', { status });
+}
+
+/**
+ * Wymienia dane logowania na token (F01): kod autoryzacji na token dostępu
+ * albo token odnawiania na nowy token dostępu.
+ *
+ * Zapytanie idzie na `accounts.spotify.com`, nie na Web API, i nie ma nagłówka
+ * `Authorization` — PKCE nie używa sekretu aplikacji (specyfikacja sekcja 7,
+ * zasada 4). Treści odpowiedzi błędnej nie przepisujemy do komunikatu: mogłaby
+ * zawierać szczegóły techniczne albo wartości z zapytania (zasada 6, N3).
+ *
+ * @param {object} parametry — pola zapytania, np. `grant_type`, `code`, `client_id`
+ * @returns {Promise<object|null>} treść odpowiedzi Spotify
+ */
+export async function zapytajOToken(parametry) {
+  let odpowiedz;
+  try {
+    odpowiedz = await fetch(ADRES_TOKENU, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(parametry).toString(),
+    });
+  } catch {
+    throw new BladPolaczenia();
+  }
+
+  if (!odpowiedz.ok) {
+    throw new BladSpotify('Nie udało się zalogować. Spróbuj ponownie.', { status: odpowiedz.status });
+  }
+
+  return await trescOdpowiedzi(odpowiedz);
 }
 
 async function trescOdpowiedzi(odpowiedz) {
