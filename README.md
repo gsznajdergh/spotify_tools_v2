@@ -14,7 +14,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 |---|---|---|---|---|
 | F00 | Fundament i zabezpieczenia | MVP-1 | gotowa | — |
 | F01 | Logowanie i wylogowanie przez Spotify | MVP-1 | gotowa | — |
-| F02 | Playlisty i licznik niedostępnych | MVP-1 | gotowa | — |
+| F02 | Playlisty i licznik niedostępnych | MVP-1 | gotowa | sprawdzona na prawdziwym koncie 25.11.2026 |
 | F03 | Playlista i lista utworów niedostępnych | MVP-1 | do zrobienia | — |
 | F04 | Lista utworów niedostępnych | — | scalona z F03 (DEC-5) | — |
 | F05 | Wyszukiwanie zamienników | MVP-1 | do zrobienia | — |

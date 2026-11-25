@@ -271,12 +271,14 @@ Co powstało: `src/spotify/playlisty.js` (odczyt, stronicowanie, `market`, `fiel
 
 **Sprawdzenie na prawdziwym koncie (25.11.2026).** Wyszły trzy błędy: licznik 0, brak liczby utworów na kafelkach i dopisek z A2 pod własnymi playlistami. Przyczyna wspólna: trzy nazwy pól w odpowiedziach Spotify (2.17). Poprawione w kodzie i w atrapie. Czwarta uwaga właściciela — kafelki nie są klikalne — to zakres karty F03 (ekran E2), a piąta — brak kafelka „Polubione utwory” — zakres F09 (2.16).
 
-**Zadania właściciela przed F03:**
-1. `npm test` — sesja F02 nie miała dostępu do powłoki na komputerze właściciela ani do sieci, więc testy uruchamia właściciel. Oczekiwane: wszystkie przechodzą, w tym nowy plik F02 (28 testów).
-2. Sprawdzenie ręczne z karty F02 (3 kroki): licznik 12, 5 kafelków i postęp w trybie atrapy, „Odśwież”, a na prawdziwym koncie zgodność liczby playlist do edycji z aplikacją Spotify (F02-KA5, punkt kontrolny z sekcji 5 planu).
-3. Decyzja o D21p, D22p i D23p z 2.15. Zrobione 25.11.2026: zmiany 1–4 z 2.16 wpisane do specyfikacji i kart po zgodzie właściciela; punkt 5 (F03-KA2) zostaje na start karty F03.
+**Karta F02 zamknięta 25.11.2026.** Właściciel potwierdził: `npm test` przechodzi, poprawka jest w commicie, a na prawdziwym koncie licznik i kafelki działają — czyli F02-KA5 i punkt kontrolny z sekcji 5 („licznik na prawdziwym koncie”) są zaliczone. Oba learningi zapisane w `.trail/learnings`.
 
-**Następna karta: F03 Playlista i lista niedostępnych.** Zaczyna od rozstrzygnięcia F03-KA2 i porządków w `testy/f00-szkielet.test.js` opisanych w 2.16. Z F02 dostaje gotowe pozycje playlist z numerami od 1, rodzajem pozycji (utwór / plik lokalny / odcinek podcastu) i polem `powodNiedostepnosci`, funkcję `niedostepnePozycje()` dla pojedynczej playlisty oraz ścieżkę nawigacji do rozbudowy o klikalne poziomy (D21p).
+**Otwarte, do rozstrzygnięcia na starcie F03:**
+1. F03-KA2 — czy kryterium „cudzej playlisty nie można otworzyć” zostaje jako zabezpieczenie na wejście adresem `#playlista/<cudza>`, czy je wykreślamy (2.16, punkt 5).
+2. D21p, D22p i D23p z 2.15 — czekają na numery DEC od właściciela.
+3. Kafelki na E1 mają być klikalne (uwaga właściciela z 25.11.2026) — to wejście na E2, czyli pierwsza rzecz w F03.
+
+**Następna karta: F03 Playlista i lista niedostępnych.** Zaczyna od trzech punktów otwartych powyżej, a pierwszą rzeczą do zbudowania są klikalne kafelki prowadzące na E2. Z F02 dostaje gotowe pozycje playlist z numerami od 1, rodzajem pozycji (utwór / plik lokalny / odcinek podcastu) i polem `powodNiedostepnosci`, funkcję `niedostepnePozycje()` dla pojedynczej playlisty oraz ścieżkę nawigacji do rozbudowy o klikalne poziomy (D21p).
 
 ---
 
