@@ -1,5 +1,0 @@
-## Decided
-Zapytania zapisu idą z `ponowienia: 0` (`zapiszZamiane` w `src/spotify/zamiana.js`), a 429 przy zapisie pokazuje komunikat o nieudanym zapisie (`komunikatZapisu` w `src/main.js`). Powód: wspólna warstwa `zapytaj` w `src/spotify/zapytania.js` domyślnie ponawia po 429 dwa razy, dla każdej metody — przy `POST` dałoby to drugi utwór na playliście, a karta F06 wymaga braku automatycznego ponowienia (A4).
-
-## Watch out
-Każdy nowy zapis do Spotify musi sam wyłączyć ponawianie; domyślne zachowanie warstwy zapytań jest bezpieczne tylko dla odczytów. Dotyczy to karty F09 i jej `PUT`/`DELETE /me/library`.

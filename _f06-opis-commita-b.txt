@@ -1,0 +1,20 @@
+F06: trzeci stan zapisu i teksty w karcie (Z1, Z3)
+
+Z1 (wazne) - komunikat "Playlista jest bez zmian" byl nieprawdziwy, gdy POST
+sie udal, a DELETE zawiodl: na playliscie stoja wtedy obie wersje. Kolejnosc
+dodaj->usun (D7) daje trzeci stan, ktorego karta nie opisywala. Za zgoda
+wlasciciela: F06-KA3 zawezone do odrzuconego dodania, nowe kryterium F06-KA11
+z wlasnym komunikatem na wzor A18, w kodzie osobny blad
+BladNiedokonczonejZamiany z numerami pozycji. Przy powtorzonym utworze
+komunikat wymienia wszystkie pozycje (DEC-20). Aplikacja nie wysyla wtedy nic
+wiecej i nie zmienia licznika.
+
+Z3 - trzy teksty widziane przez uzytkownika, ktore powstaly w kodzie w sesji
+F06, dopisane do karty F06 w "Przypadki brzegowe i bledy" (design.md sekcja 13
+wymaga tekstow w kartach).
+
+Zmiana karty F06 zrobiona za wyrazna zgoda wlasciciela 26.11.2026. Werdykt
+WARNING z docs/weryfikacja/F06.md zmieni sie tylko po ponownej weryfikacji.
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018DtWQPu5mkZc2xe2rrGC37
