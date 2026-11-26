@@ -18,7 +18,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 | F03 | Playlista i lista utworów niedostępnych | MVP-1 | gotowa | atrybucja Spotify w stopce E2 i E3 |
 | F04 | Lista utworów niedostępnych | — | scalona z F03 (DEC-5) | — |
 | F05 | Wyszukiwanie zamienników | MVP-1 | gotowa | do sprawdzenia na prawdziwym koncie (punkt kontrolny: widać wersje, nic się nie zmienia) |
-| F06 | Zapis zamiany na playliście | MVP-1 | do zrobienia | [uzupełnia: Faza C — docs/weryfikacja/F06.md] |
+| F06 | Zapis zamiany na playliście | MVP-1 | gotowa | do zrobienia: Faza C (DEC-5) i punkt kontrolny pełnej ścieżki; zamiana na prawdziwym koncie dopiero po bramce danych |
 | F07 | Odsłuch w aplikacji przed wyborem | MVP-2 | do zrobienia | — |
 | F08 | Publikacja i dostęp dla kilku osób | MVP-2 | do zrobienia | — |
 | F09 | Polubione utwory | MVP-2 | do zrobienia | [uzupełnia: Faza C — docs/weryfikacja/F09.md] |
@@ -31,7 +31,9 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 - F02: na ekranie „Playlisty” widać tylko playlisty, które możesz poprawić: własne — prywatne i publiczne — oraz cudze współtworzone. Playlisty obserwowane, których nie możesz edytować, nie pokazują się wcale; specyfikacja (A2) przewidywała dla nich kafelek bez liczby utworów. Decyzja właściciela z 25.11.2026, `docs/plan.md` 2.16. Licznik się przez to nie zmienia — tych playlist i wcześniej nie liczył.
 - F02: licznik obejmuje na razie tylko playlisty. Polubione utwory dochodzą do niego w karcie F09 (`docs/plan.md` 2.16).
 - F05: link przy każdej wersji na ekranie „Wybierz zamiennik” ma angielską etykietę „PLAY ON SPOTIFY”, choć cały interfejs jest polski. Wytyczne marki Spotify dopuszczają tylko trzy etykiety i wszystkie są po angielsku — to nazwany wyjątek od A9 (`docs/plan.md`, 2.12 i sekcja 10 P4).
-- F05: przycisk „Zapisz” na ekranie „Wybierz zamiennik” jest aktywny po wybraniu wersji, ale jeszcze nic nie zapisuje — zapis dochodzi w karcie F06. Dzięki temu żadna playlista nie zmienia się bez „Zapisz” (N1).
+- F06: gdy ten sam niedostępny utwór stoi kilka razy na jednej playliście, jedno kliknięcie „Zapisz” wstawia wybraną wersję na wszystkie te pozycje, a licznik maleje o ich liczbę, nie o jeden (DEC-20). Ten sam utwór na innej playliście to osobna zamiana.
+- F06: nowa wersja ma w Spotify bieżącą datę dodania — starej daty nie da się zachować (A11).
+- F06: „za dużo zapytań” przy zapisie pokazuje komunikat o nieudanym zapisie i aplikacja nie ponawia go sama; playlista zostaje bez zmian (A4).
 - F01: gdy w `.env` nie ma `VITE_SPOTIFY_CLIENT_ID`, przycisk logowania prowadzi na stronę Spotify z pustym identyfikatorem i Spotify odpowiada błędem. To ustawienie, nie błąd aplikacji — karta F01 nie opisuje komunikatu dla brakującej konfiguracji.
 
 ## Znane ograniczenia
@@ -106,7 +108,11 @@ Testy korzystają wyłącznie z atrapy Spotify. Każde wywołanie sieci poza atr
 
 **Co widać po karcie F03:** kafelki playlist są klikalne i prowadzą na ekran playlisty (E2) z numerem, tytułem, wykonawcą, albumem i rokiem. Utwory niedostępne są tam oznaczone etykietą „Niedostępny” i mają przycisk „Zamień”. Przycisk „Utwory niedostępne” otwiera listę wszystkich niedostępnych pozycji ze wszystkich Twoich playlist (E3) — na danych demonstracyjnych 11 wierszy przy liczniku 12, bo jeden utwór stoi dwa razy na tej samej playliście i ma jeden wiersz z dopiskiem o dwóch wystąpieniach. Z obu ekranów „Zamień” prowadzi na ekran wyboru zamiennika. W stopce każdego ekranu z danymi ze Spotify — czyli na E1, E2 i E3 — jest logo Spotify; tego wymagają wytyczne przy pokazywaniu danych ze Spotify.
 
-**Co jeszcze nie działa po karcie F03:** wybór zamiennika i zapis (E4 — karty F05 i F06), odsłuch (F07), Polubione utwory (F09). „Zamień” otwiera ekran wyboru zamiennika, ale jest on na razie pusty — wersje utworu dochodzą w karcie F05.
+**Co widać po karcie F05:** ekran „Wybierz zamiennik” (E4) pokazuje, który utwór zastępujesz, i do 5 dostępnych wersji od najnowszej: tytuł, wykonawca, album, rok i link „PLAY ON SPOTIFY”. Nic nie jest zaznaczone z góry, a „Zapisz” jest nieaktywny, dopóki nie wybierzesz wersji. Gdy nie ma żadnej wersji tego wykonawcy, aplikacja pokazuje wersje innych wykonawców i ostrzega o tym nad listą.
+
+**Co widać po karcie F06:** „Zapisz” naprawdę zmienia playlistę. Przycisk pokazuje w tym czasie „Zapisywanie…”, a po potwierdzeniu przez Spotify wracasz na ekran, z którego przyszedłeś, z komunikatem „Zapisano. Utwór został zastąpiony.”; licznik niedostępnych maleje, a wiersz znika z listy. Na danych demonstracyjnych zamiana pozycji 12 na „Poranku” zmienia licznik z 12 na 11, a zamiana powtórzonego utworu na „Podróżach” — z 12 na 10, bo obejmuje obie jego pozycje. Gdy zapis się nie uda, playlista zostaje bez zmian, komunikat staje nad przyciskami, a wybrana wersja pozostaje zaznaczona. Gdy playlista zmieniła się w Spotify od wczytania, aplikacja nic nie zapisuje i prosi o sprawdzenie, czy utwór nadal stoi na tej pozycji.
+
+**Co jeszcze nie działa:** odsłuch wersji w aplikacji (F07), Polubione utwory (F09) i publikacja dla kilku osób (F08).
 
 ## Dokumentacja
 - Brief, prototyp i testy prototypu: docs/brief.md, prototyp/prototyp_v4.html, docs/wnioski-z-testow.md

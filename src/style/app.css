@@ -755,3 +755,51 @@ a.sciezka__poziom:focus-visible {
   .wersja__opis { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
   .wersja__spotify { grid-column: 2; justify-self: start; }
 }
+
+/*
+ * Toast po udanej zamianie (karta F06; design.md sekcja 6).
+ *
+ * Biały z czarnym tekstem, na dole ekranu, znika po ~3 s. Znikanie robi
+ * animacja, nie `setTimeout` w kodzie: toast pojawia się raz, po odrysowaniu
+ * ekranu po zapisie, więc nie ma czego sprzątać po timerze. `pointer-events:
+ * none` pilnuje, żeby zgaszony toast nie przechwytywał kliknięć.
+ */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-6);
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: min(480px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-3) var(--space-4);
+  background: #fff;
+  color: #000;
+  font-size: var(--text-body);
+  font-weight: 400;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-elevated);
+  pointer-events: none;
+  animation: toast-znika 3.4s ease-out forwards;
+}
+
+@keyframes toast-znika {
+  0% { opacity: 0; transform: translate(-50%, 8px); }
+  6% { opacity: 1; transform: translate(-50%, 0); }
+  88% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; visibility: hidden; transform: translate(-50%, 0); }
+}
+
+/* Bez ruchu: toast pojawia się i gaśnie samym kryciem (design.md, sekcja 8). */
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: toast-gasnie 3.4s steps(1, end) forwards; }
+  @keyframes toast-gasnie {
+    0%, 95% { opacity: 1; }
+    100% { opacity: 0; visibility: hidden; }
+  }
+}
+
+/*
+ * „Zapisywanie…” — stan chwilowy przycisku zapisu (design.md, sekcja 13).
+ * Krycie 0.6 dotyczy samego przycisku, nie treści ekranu.
+ */
+.przycisk--zapisywanie { opacity: .6; }

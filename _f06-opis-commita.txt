@@ -1,0 +1,21 @@
+F06: zapis zamiany
+
+Zapis wybranej wersji na playliście: blokada N5 i sprawdzenie snapshot_id
+przed wysłaniem czegokolwiek, POST na pozycje niedostępnego utworu, potem
+jedno DELETE starego adresu (D7, D9, D10). Powtórzony utwór: osobny POST na
+każdą pozycję, od ostatniej do pierwszej (D30f; poprawka brzmienia D8 czeka
+na zgodę właściciela). Licznik maleje o liczbę zamienionych pozycji, toast
+na E2/E3, komunikaty błędów na E4. Nowe pliki niezmienników N1, N2, N4, N5.
+
+trail check: 2 konflikty, oba dopasowania po słowach, nie sprzeczności.
+- docs/plan.md:75 - tekst opisuje pole `position` (liczba pojedyncza,
+  w treści POST, przy dodawaniu, udokumentowane i używane). Odrzucone
+  w Fazie A pole `positions` (liczba mnoga, w treści DELETE) nie wraca:
+  aplikacja go nie wysyła, co sprawdza test na atrapie. Dopasowanie bierze
+  się z tego, że oba pola mają prawie tę samą nazwę.
+- docs/plan.md:310 - linia opisuje sprawdzenie wersji playlisty
+  (snapshot_id) przed zapisem, a nie zbiorcze GET /tracks, które learning
+  odrzucił; słowo "track" w tej linii nie występuje.
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018DtWQPu5mkZc2xe2rrGC37

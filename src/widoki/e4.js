@@ -23,9 +23,16 @@
  * przeglądarka daje wtedy sama obsługę klawiatury (strzałki, spacja), wybór
  * jednokrotny i odczyt przez czytnik ekranu (karta F05 punkt 4).
  *
- * Czego tu nie ma: zapisu wybranej wersji (F06), odsłuchu (F07) i informacji
- * dla Polubionych (F09). Ten ekran nic nie zapisuje — „Zapisz” dostanie
- * działanie w karcie F06 (N1).
+ * Karta F06 dokłada stany zapisu: „Zapisz” w trakcie zapisu pokazuje
+ * „Zapisywanie…” i jest nieaktywny, a po nieudanym zapisie nad przyciskami
+ * staje komunikat błędu i zaznaczona wersja zostaje zaznaczona (design.md,
+ * sekcja 13 „Błąd zapisu”). Na playliście, której nie można edytować, „Zapisz”
+ * nie pojawia się wcale (N5) — tak samo jak „Zamień” na E2.
+ *
+ * Sam zapis robi `src/spotify/zamiana.js`; widok tylko pokazuje jego stan.
+ * Bez kliknięcia „Zapisz” nie dzieje się nic (N1).
+ *
+ * Czego tu nie ma: odsłuchu (F07) i informacji dla Polubionych (F09).
  *
  * Widok zwraca HTML jako tekst i nie dotyka DOM — testy nie potrzebują
  * przeglądarki.
@@ -59,6 +66,19 @@ export const KOMUNIKAT_SZUKAM = 'Szukamy dostępnych wersji…';
 /** Gdy adres wskazuje pozycję, której nie ma wśród wczytanych danych. */
 export const KOMUNIKAT_BRAK_POZYCJI = 'Nie znaleźliśmy tej pozycji na playliście.';
 
+/** Napisy na przycisku zapisu — drugi w trakcie zapisu (karta F06, punkt 1). */
+export const ETYKIETA_ZAPISZ = 'Zapisz';
+export const ETYKIETA_ZAPISYWANIE = 'Zapisywanie…';
+
+/** Nieudany zapis (F06-KA3). Playlista zostaje bez zmian, wybór zostaje. */
+export const KOMUNIKAT_BLEDU_ZAPISU = 'Nie udało się zapisać zmiany. Playlista jest bez zmian. Spróbuj ponownie.';
+
+/** Playlista zmieniła się od wczytania — nie zapisujemy niczego (F06-KA4, A5). */
+export const KOMUNIKAT_PLAYLISTA_ZMIENIONA = 'Playlista zmieniła się w międzyczasie. Sprawdź, czy utwór nadal stoi na tej pozycji.';
+
+/** Wejście adresem na E4 cudzej playlisty: nie ma czego zapisywać (N5). */
+export const KOMUNIKAT_CUDZA_PLAYLISTA = 'Playlista innej osoby — nie można jej zmienić';
+
 /**
  * @param {object} opcje
  * @param {object|null} opcje.playlista — playlista, z której przyszła pozycja
@@ -70,6 +90,8 @@ export const KOMUNIKAT_BRAK_POZYCJI = 'Nie znaleźliśmy tej pozycji na playliś
  * @param {boolean} opcje.szukanie — czy wyszukiwanie trwa
  * @param {{komunikat: string}|null} opcje.blad — błąd wyszukiwania
  * @param {string|null} opcje.wybrana — adres wybranej wersji (A1: domyślnie brak)
+ * @param {boolean} opcje.zapisywanie — czy zapis właśnie trwa (karta F06)
+ * @param {{komunikat: string, wariant?: string}|null} opcje.bladZapisu — nieudany zapis
  * @param {object|null} opcje.konto
  */
 export function widokE4({
@@ -82,6 +104,8 @@ export function widokE4({
   szukanie = false,
   blad = null,
   wybrana = null,
+  zapisywanie = false,
+  bladZapisu = null,
   konto = null,
 } = {}) {
   const powrot = adresPowrotu({ playlista, skad });
@@ -97,13 +121,26 @@ export function widokE4({
     });
   }
 
+  // Wejście adresem `#zamiennik/<cudza>/…`: playlisty innej osoby nie można
+  // zmienić, więc nie ma tu „Zapisz” ani listy wersji (N5, tak samo jak E2).
+  if (playlista.mozliwaEdycja === false) {
+    return ekran({
+      konto,
+      playlista,
+      skad,
+      tresc: `
+      ${komunikat('informacja', KOMUNIKAT_CUDZA_PLAYLISTA, 'status')}
+      ${przyciski({ powrot, etykietaPowrotu: 'Wróć', zapisMozliwy: false, pokazZapisz: false })}`,
+    });
+  }
+
   return ekran({
     konto,
     playlista,
     skad,
     tresc: `
       <p class="zastepujesz">${opisZastepowanego({ utwor, playlista, numer })}</p>
-      ${tresc({ wersje, tryb, szukanie, blad, wybrana, powrot })}`,
+      ${tresc({ wersje, tryb, szukanie, blad, wybrana, powrot, zapisywanie, bladZapisu })}`,
   });
 }
 
@@ -147,7 +184,7 @@ function ekran({ konto, playlista, skad, tresc: trescEkranu }) {
   `;
 }
 
-function tresc({ wersje, tryb, szukanie, blad, wybrana, powrot }) {
+function tresc({ wersje, tryb, szukanie, blad, wybrana, powrot, zapisywanie = false, bladZapisu = null }) {
   if (szukanie) {
     return `
       ${komunikat('informacja', KOMUNIKAT_SZUKAM, 'status')}
@@ -178,14 +215,27 @@ function tresc({ wersje, tryb, szukanie, blad, wybrana, powrot }) {
 
   const wybranaIstnieje = wersje.some((w) => kluczWersji(w) === wybrana);
 
+  // Komunikat nieudanego zapisu stoi NAD przyciskami i POD listą wersji
+  // (design.md, sekcja 13 „Błąd zapisu”). Zaznaczenie zostaje: po błędzie
+  // użytkownik ma kliknąć „Zapisz” jeszcze raz, a nie wybierać od nowa.
+  const komunikatZapisu = bladZapisu
+    ? komunikat(
+      bladZapisu.wariant === 'ostrzezenie' ? 'ostrzezenie' : 'blad',
+      bladZapisu.komunikat ?? KOMUNIKAT_BLEDU_ZAPISU,
+      bladZapisu.wariant === 'ostrzezenie' ? 'status' : 'alert',
+    )
+    : '';
+
   return `
       ${ostrzezenie}
       ${listaWersji(wersje, wybrana)}
+      ${komunikatZapisu}
       ${przyciski({
         powrot,
         etykietaPowrotu: 'Anuluj',
         zapisMozliwy: wybranaIstnieje,
         pokazZapisz: true,
+        zapisywanie,
       })}`;
 }
 
@@ -249,16 +299,23 @@ function wierszWersji(wersja, nr, wybrana) {
  * `aria-describedby` wiąże ją z przyciskiem, żeby czytnik ekranu przeczytał
  * ją razem z nim (karta F05 punkt 4).
  */
-function przyciski({ powrot, etykietaPowrotu, zapisMozliwy, pokazZapisz }) {
+function przyciski({ powrot, etykietaPowrotu, zapisMozliwy, pokazZapisz, zapisywanie = false }) {
+  // W trakcie zapisu przycisk pokazuje „Zapisywanie…” i jest nieaktywny
+  // (design.md, sekcja 13). `aria-disabled` jest obok `disabled`, bo czytniki
+  // ekranu pomijają elementy wyłączone samym `disabled`.
+  const stanZapisu = zapisywanie
+    ? ' disabled aria-disabled="true"'
+    : (zapisMozliwy ? '' : ' disabled aria-describedby="podpowiedz-zapisu"');
+
   const zapisz = pokazZapisz
     ? `
-        <button type="button" class="przycisk przycisk--glowny" data-akcja="zapisz-zamiane"
-                ${zapisMozliwy ? '' : 'disabled aria-describedby="podpowiedz-zapisu"'}>
-          Zapisz
+        <button type="button" class="przycisk przycisk--glowny${zapisywanie ? ' przycisk--zapisywanie' : ''}"
+                data-akcja="zapisz-zamiane"${stanZapisu}>
+          ${zapisywanie ? ETYKIETA_ZAPISYWANIE : ETYKIETA_ZAPISZ}
         </button>`
     : '';
 
-  const podpowiedz = pokazZapisz && !zapisMozliwy
+  const podpowiedz = pokazZapisz && !zapisywanie && !zapisMozliwy
     ? `<p class="tekst-pomocniczy" id="podpowiedz-zapisu">${PODPOWIEDZ_WYBORU}</p>`
     : '';
 

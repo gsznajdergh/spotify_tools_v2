@@ -28,7 +28,7 @@
  */
 
 import { RODZAJ_POZYCJI } from '../spotify/dostepnosc.js';
-import { naglowekKonta, stopka } from './sesja.js';
+import { naglowekKonta, stopka, toast } from './sesja.js';
 import { sciezka } from './sciezka.js';
 
 /** Komunikat z A2 — ten sam tekst co dopisek na kafelku E1. */
@@ -42,13 +42,15 @@ export const KOMUNIKAT_BRAK = 'Nie znaleźliśmy tej playlisty.';
  * @param {object|null} opcje.playlista — playlista z `src/spotify/playlisty.js`
  *   razem z `pozycje` (model danych: specyfikacja, sekcja 6)
  * @param {object|null} opcje.konto — dane konta do paska z „Wyloguj”
+ * @param {string|null} opcje.sukces — komunikat po udanej zamianie (karta F06)
  */
-export function widokE2({ playlista = null, konto = null } = {}) {
+export function widokE2({ playlista = null, konto = null, sukces = null } = {}) {
   if (!playlista) {
     return ekran({
       konto,
       nazwa: 'Playlista',
       tresc: komunikat(KOMUNIKAT_BRAK),
+      sukces,
     });
   }
 
@@ -60,6 +62,7 @@ export function widokE2({ playlista = null, konto = null } = {}) {
       konto,
       nazwa: playlista.nazwa,
       tresc: komunikat(KOMUNIKAT_CUDZA),
+      sukces,
     });
   }
 
@@ -69,6 +72,7 @@ export function widokE2({ playlista = null, konto = null } = {}) {
     return ekran({
       konto,
       nazwa: playlista.nazwa,
+      sukces,
       tresc: `
       <div class="stan-pusty">
         <p class="stan-pusty__tresc">Ta playlista jest pusta.</p>
@@ -80,11 +84,12 @@ export function widokE2({ playlista = null, konto = null } = {}) {
     konto,
     nazwa: playlista.nazwa,
     tresc: lista(playlista, pozycje),
+    sukces,
   });
 }
 
 /** Wspólny szkielet ekranu: ścieżka, tytuł, treść, stopka z logo Spotify. */
-function ekran({ konto, nazwa, tresc }) {
+function ekran({ konto, nazwa, tresc, sukces = null }) {
   return `
     ${naglowekKonta(konto)}
     ${sciezka([
@@ -94,6 +99,7 @@ function ekran({ konto, nazwa, tresc }) {
     <h1 class="tytul-strony">${tekst(nazwa)}</h1>
     ${tresc}
     ${stopka({ logo: true })}
+    ${toast(sukces)}
   `;
 }
 

@@ -60,6 +60,27 @@ export function stopka({ logo = false } = {}) {
     </footer>`;
 }
 
+/**
+ * Komunikat po udanej zamianie (karta F06 punkt 4; specyfikacja sekcja 5).
+ * Pokazywany dopiero po potwierdzeniu przez Spotify (A4).
+ */
+export const KOMUNIKAT_ZAPISANO = 'Zapisano. Utwór został zastąpiony.';
+
+/**
+ * Toast — jedyny komunikat, który w tej aplikacji nie stoi w treści ekranu
+ * (design.md, sekcja 6: „tylko komunikaty o sukcesie, biały z czarnym tekstem,
+ * role=status”). Błędy są komunikatami w treści, nie toastami (sekcja 13).
+ *
+ * Znikanie po ~3 sekundach robi animacja CSS, nie `setTimeout`: toast pojawia
+ * się raz, po odrysowaniu ekranu po udanym zapisie, więc nie ma czego gasić
+ * ani sprzątać po timerze.
+ */
+export function toast(tresc) {
+  if (!tresc) return '';
+  return `
+    <div class="toast" role="status">${tekst(tresc)}</div>`;
+}
+
 /** Komunikaty nieudanego logowania (karta F01: F01-KA2 i przypadki brzegowe). */
 export const KOMUNIKATY_LOGOWANIA = {
   odmowa: 'Bez dostępu do playlist aplikacja nie może działać.',

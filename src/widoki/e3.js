@@ -21,7 +21,7 @@
  */
 
 import { niedostepnePozycje } from '../spotify/dostepnosc.js';
-import { naglowekKonta, stopka } from './sesja.js';
+import { naglowekKonta, stopka, toast } from './sesja.js';
 import { sciezka } from './sciezka.js';
 
 export const KOMUNIKAT_PUSTO = 'Nie masz niedostępnych utworów. Wszystkie utwory na Twoich playlistach działają.';
@@ -98,8 +98,9 @@ function wyliczenie(liczby) {
  * @param {object} opcje
  * @param {Array} opcje.playlisty — playlisty do edycji razem z `pozycje`
  * @param {object|null} opcje.konto — dane konta do paska z „Wyloguj”
+ * @param {string|null} opcje.sukces — komunikat po udanej zamianie (karta F06)
  */
-export function widokE3({ playlisty = [], konto = null } = {}) {
+export function widokE3({ playlisty = [], konto = null, sukces = null } = {}) {
   const wiersze = wierszeNiedostepnych(playlisty);
 
   const tresc = wiersze.length === 0
@@ -119,6 +120,7 @@ export function widokE3({ playlisty = [], konto = null } = {}) {
     <h1 class="tytul-strony">Utwory niedostępne</h1>
     ${tresc}
     ${stopka({ logo: true })}
+    ${toast(sukces)}
   `;
 }
 

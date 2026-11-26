@@ -7,7 +7,9 @@
  * i utwory playlist do edycji, pokazuje postęp w trakcie i licznik
  * niedostępnych na przycisku. Po karcie F03 działają E2 i E3, a po karcie F05
  * E4 pokazuje do 5 dostępnych wersji niedostępnego utworu i pozwala wybrać
- * jedną; zapis wybranej wersji dochodzi w karcie F06.
+ * jedną. Po karcie F06 „Zapisz” naprawdę zapisuje: wybrana wersja staje na
+ * pozycjach niedostępnego utworu, ekran wraca tam, skąd przyszedł użytkownik,
+ * z komunikatem o sukcesie, a licznik maleje o liczbę zamienionych pozycji.
  *
  * Tryb atrapy (zmienna VITE_TRYB_ATRAPY=tak) podstawia atrapę Spotify pod
  * `fetch` i nie wychodzi z przeglądarki: zamiast przejścia na stronę Spotify
@@ -21,6 +23,7 @@ import {
   BladPrzydzialu,
   BladSesji,
   BladSpotify,
+  BladZmienionejPlaylisty,
 } from './spotify/zapytania.js';
 import {
   czyZalogowany,
@@ -35,14 +38,33 @@ import {
   przygotujLogowanie,
   adresPowrotu,
 } from './spotify/logowanie.js';
-import { czyTrwaWczytywanie, wczytajPlaylisty, wczytajWszystko } from './spotify/playlisty.js';
+import {
+  czyTrwaWczytywanie,
+  wczytajPlaylisty,
+  wczytajPozycje,
+  wczytajWszystko,
+} from './spotify/playlisty.js';
+import { licznikNiedostepnych } from './spotify/dostepnosc.js';
 import { szukajZamiennikow } from './spotify/szukanie.js';
+import {
+  BladZablokowanegoZapisu,
+  nanieszZamiane,
+  wersjaPlaylisty,
+  zapiszZamiane,
+} from './spotify/zamiana.js';
 import { widokE0 } from './widoki/e0.js';
 import { widokE1 } from './widoki/e1.js';
 import { widokE2 } from './widoki/e2.js';
 import { widokE3 } from './widoki/e3.js';
-import { KOMUNIKAT_BLEDU_SZUKANIA, widokE4 } from './widoki/e4.js';
-import { dialogSesjaWygasla, KOMUNIKATY_LOGOWANIA } from './widoki/sesja.js';
+import {
+  adresPowrotu as adresEkranuZrodlowego,
+  KOMUNIKAT_BLEDU_SZUKANIA,
+  KOMUNIKAT_BLEDU_ZAPISU,
+  KOMUNIKAT_PLAYLISTA_ZMIENIONA,
+  kluczWersji,
+  widokE4,
+} from './widoki/e4.js';
+import { dialogSesjaWygasla, KOMUNIKAT_ZAPISANO, KOMUNIKATY_LOGOWANIA } from './widoki/sesja.js';
 
 /** Czy aplikacja działa na atrapie. */
 export function trybAtrapy() {
@@ -97,6 +119,8 @@ export function zapomnijStanE1() {
  * wszedł na INNĄ pozycję i trzeba szukać od nowa. `szukano` pilnuje, żeby
  * każde odrysowanie ekranu (np. po „wstecz”) nie wysyłało zapytań ponownie.
  * `wybrana` startuje pusta: żadna wersja nie jest zaznaczona domyślnie (A1).
+ * `zapisywanie` i `bladZapisu` dochodzą z kartą F06: pierwsze wyłącza
+ * „Zapisz” na czas zapisu, drugie trzyma komunikat nieudanego zapisu.
  */
 const stanE4 = {
   klucz: null,
@@ -107,7 +131,23 @@ const stanE4 = {
   szukano: false,
   blad: null,
   wybrana: null,
+  zapisywanie: false,
+  bladZapisu: null,
 };
+
+/**
+ * Komunikat o udanej zamianie dla ekranu, na który wracamy (karta F06 punkt 4).
+ *
+ * Toast pokazuje się raz: pierwsze odrysowanie E2 albo E3 po zapisie go zabiera
+ * (`pobierzSukces`), więc „wstecz” na ten sam ekran nie wyświetla go ponownie.
+ */
+let sukcesPoZapisie = null;
+
+function pobierzSukces() {
+  const komunikat = sukcesPoZapisie;
+  sukcesPoZapisie = null;
+  return komunikat;
+}
 
 /** Czyści ekran E4 — przy wejściu na inną pozycję i przy wylogowaniu (N6). */
 export function zapomnijStanE4() {
@@ -119,6 +159,8 @@ export function zapomnijStanE4() {
   stanE4.szukano = false;
   stanE4.blad = null;
   stanE4.wybrana = null;
+  stanE4.zapisywanie = false;
+  stanE4.bladZapisu = null;
 }
 
 /**
@@ -164,12 +206,17 @@ export async function narysuj(element, adres = '#logowanie') {
       element.innerHTML = widokE2({
         playlista: znajdzPlayliste(czesci[1]),
         konto: kontoWSesji(),
+        sukces: pobierzSukces(),
       });
       return;
     }
 
     if (trasa === '#niedostepne') {
-      element.innerHTML = widokE3({ playlisty: stanE1.playlisty, konto: kontoWSesji() });
+      element.innerHTML = widokE3({
+        playlisty: stanE1.playlisty,
+        konto: kontoWSesji(),
+        sukces: pobierzSukces(),
+      });
       return;
     }
 
@@ -297,6 +344,8 @@ function rysujE4(element, { playlista, numer, skad }) {
     szukanie: stanE4.szukanie,
     blad: stanE4.blad,
     wybrana: stanE4.wybrana,
+    zapisywanie: stanE4.zapisywanie,
+    bladZapisu: stanE4.bladZapisu,
     konto: kontoWSesji(),
   });
 }
@@ -396,6 +445,116 @@ export function wybierzWersje(element, klucz) {
   // ale fokus trzeba przenieść z powrotem, żeby klawiatura nie uciekła
   // na początek strony.
   element.querySelector?.(`[data-akcja="wybierz-wersje"][data-wersja="${klucz}"]`)?.focus();
+}
+
+// ---------------------------------------------------------------------------
+// E4 — zapis zamiany (karta F06)
+// ---------------------------------------------------------------------------
+
+/**
+ * Komunikat nieudanego zapisu (karta F06, F06-KA3 i „Przypadki brzegowe”).
+ *
+ * „Za dużo zapytań” i wyczerpany przydział karta każe traktować jak błąd
+ * zapisu, bez automatycznego ponowienia (A4) — dlatego oba wpadają do reguły
+ * domyślnej, a nie pokazują własnych tekstów z karty F02. Brak połączenia ma
+ * komunikat ustalony w specyfikacji, sekcja 9. Treści odpowiedzi Spotify nie
+ * przepisujemy, więc do komunikatu nie trafia nic z konta ani z utworu (N3).
+ */
+export function komunikatZapisu(powod) {
+  if (powod instanceof BladZablokowanegoZapisu) return { komunikat: powod.message, wariant: 'blad' };
+  if (powod instanceof BladPolaczenia) return { komunikat: powod.message, wariant: 'blad' };
+  return { komunikat: KOMUNIKAT_BLEDU_ZAPISU, wariant: 'blad' };
+}
+
+/**
+ * Wczytuje playlistę ponownie po tym, jak zmieniła się w Spotify od wczytania
+ * (A5, F06-KA4). Nic nie zapisuje — to tylko odświeżenie tego, co widzimy.
+ */
+async function wczytajPlaylisteOdNowa(playlista) {
+  if (!playlista?.id) return;
+  try {
+    playlista.pozycje = await wczytajPozycje(playlista.id, { konto: kontoWSesji() });
+    playlista.wersja = await wersjaPlaylisty(playlista.id);
+    stanE1.licznik = licznikNiedostepnych(stanE1.playlisty);
+  } catch {
+    // Nie udało się odświeżyć — zostaje to, co mamy, i komunikat z F06-KA4.
+    // Zapisu i tak nie było, więc playlista w Spotify jest bez zmian.
+  }
+}
+
+/**
+ * „Zapisz” na E4: zamiana niedostępnego utworu na wybraną wersję
+ * (karta F06, punkty 1–4).
+ *
+ * Dwa szybkie kliknięcia dają jedną zamianę (F06-KA5). Pilnują tego dwa
+ * zabezpieczenia: to sprawdzenie `stanE4.zapisywanie` (ustawiane przed
+ * pierwszym `await`, więc drugie kliknięcie odpada od razu) i `zapiszZamiane`,
+ * które w trakcie zapisu oddaje zapis już rozpoczęty. Przycisk w tym czasie
+ * pokazuje „Zapisywanie…” i jest nieaktywny.
+ *
+ * Po potwierdzeniu przez Spotify (A4) nanosimy wynik na wczytane dane, więc
+ * licznik maleje dokładnie o liczbę zamienionych pozycji (N4) i wiersz znika
+ * z E3 — bez wczytywania wszystkiego od nowa.
+ */
+export async function zapiszWybranaWersje(element, trasa) {
+  const czesci = String(trasa ?? '').split('/');
+  const playlista = znajdzPlayliste(czesci[1]);
+  const surowyNumer = Number(czesci[2]);
+  const numer = Number.isFinite(surowyNumer) ? surowyNumer : null;
+  const skad = czesci[3] === 'e3' ? 'e3' : 'e2';
+  const ekran = { playlista, numer, skad };
+
+  if (stanE4.zapisywanie) return;
+  // Bez wyboru nie ma czego zapisywać — „Zapisz” jest wtedy nieaktywny (A1).
+  if (!stanE4.wybrana || !stanE4.utwor) return;
+
+  const nowyUtwor = stanE4.wersje.find((w) => kluczWersji(w) === stanE4.wybrana) ?? null;
+
+  stanE4.zapisywanie = true;
+  stanE4.bladZapisu = null;
+  rysujE4(element, ekran);
+
+  try {
+    const wynik = await zapiszZamiane({
+      playlista,
+      utwor: stanE4.utwor,
+      adresWybranej: stanE4.wybrana,
+    });
+
+    nanieszZamiane({
+      playlista,
+      numery: wynik.numery,
+      nowyUtwor,
+      wersjaPlaylisty: wynik.wersjaPlaylisty,
+    });
+    stanE1.licznik = licznikNiedostepnych(stanE1.playlisty);
+
+    // Kolejność ma znaczenie: komunikat ustawiamy PO wyczyszczeniu stanu E4,
+    // bo `zapomnijStanE4` o toaście nie wie i nic mu nie robi, ale czytelniej
+    // widać, że na ekran źródłowy wracamy już z gotowym komunikatem.
+    zapomnijStanE4();
+    sukcesPoZapisie = KOMUNIKAT_ZAPISANO;
+    await idzDo(element, adresEkranuZrodlowego({ playlista, skad }));
+    return;
+  } catch (powod) {
+    stanE4.zapisywanie = false;
+
+    if (powod instanceof BladSesji) {
+      // Sesja wygasła w trakcie zapisu: wybór zostaje, ale nic nie wysyłamy
+      // ponownie bez kolejnego „Zapisz” (karta F06, przypadki brzegowe).
+      pokazSesjaWygasla(element);
+      return;
+    }
+
+    if (powod instanceof BladZmienionejPlaylisty) {
+      await wczytajPlaylisteOdNowa(playlista);
+      stanE4.bladZapisu = { komunikat: KOMUNIKAT_PLAYLISTA_ZMIENIONA, wariant: 'ostrzezenie' };
+    } else {
+      stanE4.bladZapisu = komunikatZapisu(powod);
+    }
+
+    rysujE4(element, ekran);
+  }
 }
 
 /** Ponowienie po błędzie wyszukiwania — „Spróbuj ponownie” na E4. */
@@ -505,6 +664,7 @@ async function kliknieto(element, cel) {
     // licznik i wybrana wersja na E4 (N6, A10).
     zapomnijStanE1();
     zapomnijStanE4();
+    sukcesPoZapisie = null;
     ustawTrase('#logowanie');
     await narysuj(element, '#logowanie');
     return;
@@ -522,6 +682,11 @@ async function kliknieto(element, cel) {
     const { playlista, numer, skad } = cel.dataset;
     if (!playlista || !numer) return;
     await idzDo(element, `#zamiennik/${playlista}/${numer}/${skad === 'e3' ? 'e3' : 'e2'}`);
+    return;
+  }
+
+  if (akcja === 'zapisz-zamiane') {
+    await zapiszWybranaWersje(element, window.location.hash || '');
     return;
   }
 
