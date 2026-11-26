@@ -22,6 +22,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { wlaczAtrape } from '../src/atrapa/fetch.js';
 import { daneStartowe } from '../src/atrapa/dane-startowe.js';
 import {
+  BladSesji,
   BladZapisu,
   BladZmienionejPlaylisty,
   ustawToken,
@@ -31,6 +32,7 @@ import { wczytajPlaylisty, wczytajPozycje, wczytajWszystko } from '../src/spotif
 import { licznikNiedostepnych, naUtwor } from '../src/spotify/dostepnosc.js';
 import { szukajZamiennikow } from '../src/spotify/szukanie.js';
 import {
+  BladNiedokonczonejZamiany,
   BladZablokowanegoZapisu,
   KOMUNIKAT_BRAK_EDYCJI,
   nanieszZamiane,
@@ -40,6 +42,7 @@ import {
 import { komunikatZapisu } from '../src/main.js';
 import { wierszeNiedostepnych } from '../src/widoki/e3.js';
 import {
+  komunikatNiedokonczonejZamiany,
   ETYKIETA_ZAPISZ,
   ETYKIETA_ZAPISYWANIE,
   KOMUNIKAT_BLEDU_ZAPISU,
@@ -133,6 +136,29 @@ async function pierwszaWersja(utwor) {
 /** Zapisy (POST/PUT/DELETE), które atrapa obsłużyła. */
 function zapisy() {
   return atrapa.zapisy;
+}
+
+/**
+ * Przepuszcza wszystko poza `DELETE`, który dostaje 500.
+ *
+ * Tak symulujemy trzeci stan zapisu: dodanie przeszło, usunięcie nie
+ * (F06-KA11). Scenariusz atrapy „blad-zapisu” tu nie wystarczy, bo przewraca
+ * już pierwsze zapytanie zmieniające dane, czyli `POST`. `DELETE` nie dochodzi
+ * wtedy do atrapy, więc nie ma go też w `atrapa.zapisy`.
+ *
+ * @returns {Function} przywraca atrapę
+ */
+function zepsujUsuwanie({ status = 500 } = {}) {
+  const atrapaFetch = globalThis.fetch;
+  globalThis.fetch = async (zasob, opcje = {}) => (
+    (opcje.method ?? 'GET').toUpperCase() === 'DELETE'
+      ? new Response(JSON.stringify({ error: { status, message: 'Blad kroku usuwania' } }), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      })
+      : atrapaFetch(zasob, opcje)
+  );
+  return () => { globalThis.fetch = atrapaFetch; };
 }
 
 /**
@@ -652,6 +678,95 @@ describe('F06-KA10 · powtórzony utwór: licznik mniejszy o liczbę wystąpień
     // Powtórzenie to jeden wiersz na E3, ale dwie pozycje w liczniku (A7).
     expect(licznikNiedostepnych(playlisty)).toBe(licznikPrzed - numery.length);
     expect(wierszeNiedostepnych(playlisty)).toHaveLength(wierszyPrzed - 1);
+  });
+});
+
+describe('F06-KA11 · dodanie przeszło, usunięcie nie — trzeci stan zapisu (Z1)', () => {
+  it('komunikat mówi prawdę o playliście, a licznik się nie zmienia', async () => {
+    const playlisty = await wczytane();
+    const playlista = playlistaPoNazwie(playlisty, 'Poranek');
+    const utwor = pozycja(playlista, 12).utwor;
+    const wersja = await pierwszaWersja(utwor);
+    const licznikPrzed = licznikNiedostepnych(playlisty);
+
+    const przywroc = zepsujUsuwanie();
+    let powod = null;
+    try {
+      await zapiszZamiane({
+        playlista, utwor, adresWybranej: kluczWersji(wersja), odczekaj: async () => {},
+      });
+    } catch (e) {
+      powod = e;
+    }
+    przywroc();
+
+    expect(powod).toBeInstanceOf(BladNiedokonczonejZamiany);
+    expect(powod.numery).toEqual([12]);
+
+    const komunikat = komunikatZapisu(powod).komunikat;
+    expect(komunikat).toBe(komunikatNiedokonczonejZamiany([12]));
+    expect(komunikat).toContain('pozycję 12');
+    // Najważniejsze: nie wolno powiedzieć, że playlista jest bez zmian.
+    expect(komunikat).not.toContain('Playlista jest bez zmian');
+    expect(komunikat).not.toBe(KOMUNIKAT_BLEDU_ZAPISU);
+
+    // Playlista w Spotify NAPRAWDĘ jest zmieniona: nowa wersja na 12,
+    // stary niedostępny utwór zjechał na 13, razem 26 pozycji.
+    const po = await pozycjeWSpotify(playlista.id);
+    expect(po).toHaveLength(26);
+    expect(po.find((x) => x.numer === 12).adres).toBe(wersja.adres);
+    expect(po.find((x) => x.numer === 13).adres).toBe(utwor.adres);
+
+    // Licznik bez zmian (N4) i żadnego zapytania więcej: do atrapy doszedł
+    // sam `POST`, bo `DELETE` przewróciliśmy przed nią.
+    expect(licznikNiedostepnych(playlisty)).toBe(licznikPrzed);
+    expect(zapisy().map((z) => z.metoda)).toEqual(['POST']);
+  });
+
+  it('przy powtórzonym utworze komunikat wymienia wszystkie pozycje', async () => {
+    const numery = numeryZDanych('pl-podroze', 'droga-numer-siedem');
+    const playlisty = await wczytane();
+    const playlista = playlistaPoNazwie(playlisty, 'Podróże');
+    const utwor = pozycja(playlista, numery[0]).utwor;
+    const wersja = await pierwszaWersja(utwor);
+
+    const przywroc = zepsujUsuwanie();
+    let powod = null;
+    try {
+      await zapiszZamiane({
+        playlista, utwor, adresWybranej: kluczWersji(wersja), odczekaj: async () => {},
+      });
+    } catch (e) {
+      powod = e;
+    }
+    przywroc();
+
+    expect(powod.numery).toEqual(numery);
+    expect(komunikatZapisu(powod).komunikat).toContain(`pozycje ${numery[0]} i ${numery[1]}`);
+  });
+
+  it('wygaśnięcie sesji przy usuwaniu zostaje błędem sesji, nie trzecim stanem', async () => {
+    const playlisty = await wczytane();
+    const playlista = playlistaPoNazwie(playlisty, 'Poranek');
+    const utwor = pozycja(playlista, 12).utwor;
+    const wersja = await pierwszaWersja(utwor);
+
+    // 401 dokładnie na kroku usuwania. Bez podłączonego odnawiania kończy się
+    // to „Sesją wygasłą” (F01-KA5), a nie trzecim stanem — bo zapytania
+    // usuwającego Spotify nie wykonało.
+    const przywroc = zepsujUsuwanie({ status: 401 });
+    let powod = null;
+    try {
+      await zapiszZamiane({
+        playlista, utwor, adresWybranej: kluczWersji(wersja), odczekaj: async () => {},
+      });
+    } catch (e) {
+      powod = e;
+    }
+    przywroc();
+
+    expect(powod).toBeInstanceOf(BladSesji);
+    expect(powod).not.toBeInstanceOf(BladNiedokonczonejZamiany);
   });
 });
 

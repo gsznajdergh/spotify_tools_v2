@@ -16,7 +16,9 @@
  *
  * Kolejność dodaj → usuń jest celowa (D7): gdy drugi krok zawiedzie, na
  * playliście zostaje jeden utwór za dużo, a nie jeden za mało. To ta sama
- * ochrona, którą N2a nakazuje dla Polubionych.
+ * ochrona, którą N2a nakazuje dla Polubionych. Ten stan ma własny błąd
+ * (`BladNiedokonczonejZamiany`) i własny komunikat, bo playlista JEST wtedy
+ * zmieniona — nazwanie go „playlista bez zmian” byłoby nieprawdą (F06-KA11).
  *
  * Dlaczego `DELETE` jednym wywołaniem usuwa wszystkie wystąpienia i dlaczego
  * to jest w porządku: usunięcie po adresie zawsze zdejmuje z playlisty każde
@@ -35,7 +37,7 @@
  */
 
 import { RODZAJ_POZYCJI } from './dostepnosc.js';
-import { BladSpotify, BladZmienionejPlaylisty, zapytaj } from './zapytania.js';
+import { BladSesji, BladSpotify, BladZmienionejPlaylisty, zapytaj } from './zapytania.js';
 
 /**
  * Zapisu nie wolno wysłać albo nie da się go złożyć — do Spotify nie idzie
@@ -46,6 +48,26 @@ export class BladZablokowanegoZapisu extends BladSpotify {
   constructor(komunikat) {
     super(komunikat);
     this.name = 'BladZablokowanegoZapisu';
+  }
+}
+
+/**
+ * Dodanie przeszło, usunięcie nie: nowa wersja stoi już na playliście, a stary
+ * niedostępny utwór został. Trzeci stan zapisu — ani „zapisano”, ani „playlista
+ * bez zmian” (F06-KA11).
+ *
+ * `message` jest techniczny i NIE idzie na ekran: tekst dla użytkownika stoi
+ * w karcie F06 i w `src/widoki/e4.js`, a wybiera go `komunikatZapisu`
+ * w `src/main.js`.
+ */
+export class BladNiedokonczonejZamiany extends BladSpotify {
+  constructor(numery = [], powod = null) {
+    super('Dodanie nowej wersji przeszło, usunięcie starego utworu nie.', {
+      status: powod?.status ?? null,
+    });
+    this.name = 'BladNiedokonczonejZamiany';
+    /** Numery pozycji, na których stoi teraz nowa wersja — do komunikatu. */
+    this.numery = [...numery];
   }
 }
 
@@ -179,15 +201,27 @@ async function zapisz({ playlista, utwor, adresWybranej, odczekaj } = {}) {
   }
 
   // --- Krok 3: usunięcie niedostępnego utworu po adresie ---
-  const odpowiedz = await zapytaj(`/playlists/${playlista.id}/items`, {
-    metoda: 'DELETE',
-    cialo: {
-      items: [{ uri: utwor.adres }],
-      ...(wersja ? { snapshot_id: wersja } : {}),
-    },
-    ponowienia: 0,
-    ...(odczekaj ? { odczekaj } : {}),
-  });
+  // Gdy ten krok zawiedzie, playlista JEST zmieniona: nowa wersja już na niej
+  // stoi, a stary utwór został. Nie wolno wtedy powiedzieć „playlista bez
+  // zmian” — dlatego osobny błąd, który niesie numery pozycji (F06-KA11,
+  // znalezisko Z1 z weryfikacji Fazy C).
+  let odpowiedz;
+  try {
+    odpowiedz = await zapytaj(`/playlists/${playlista.id}/items`, {
+      metoda: 'DELETE',
+      cialo: {
+        items: [{ uri: utwor.adres }],
+        ...(wersja ? { snapshot_id: wersja } : {}),
+      },
+      ponowienia: 0,
+      ...(odczekaj ? { odczekaj } : {}),
+    });
+  } catch (powod) {
+    // Sesja wygasła to inna sprawa: tam zapytanie nie zostało wykonane,
+    // a użytkownik ma zobaczyć dialog „Sesja wygasła” (F01-KA5).
+    if (powod instanceof BladSesji) throw powod;
+    throw new BladNiedokonczonejZamiany(numery, powod);
+  }
 
   return { numery, wersjaPlaylisty: odpowiedz?.snapshot_id ?? wersja };
 }

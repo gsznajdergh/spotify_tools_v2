@@ -21,7 +21,7 @@ Zmienia jedną Pozycję na playliście: utwór niedostępny → wybrany. Numer p
 ## Kryteria akceptacji
 - F06-KA1 [test]: Gdy użytkownik zamieni pozycję 12 na „Poranku”, to na atrapie pozycja 12 zawiera wybraną wersję, liczba utworów to nadal 25, a pozostałe pozycje są bez zmian; to samo dla pozycji pierwszej i ostatniej. Dla pozycji 15 na Podróżach wybrana wersja stoi i na 15, i na 25, liczba utworów to nadal 25, a pozostałe pozycje są bez zmian (N2, DEC-20).
 - F06-KA2 [test]: Gdy zamiana się uda, to licznik spada z 12 do 11, a wiersz znika z E3 (N4).
-- F06-KA3 [test]: Gdy Spotify zwróci błąd zapisu, to użytkownik widzi „Nie udało się zapisać zmiany. Playlista jest bez zmian. Spróbuj ponownie.”, wybór na E4 zostaje, licznik się nie zmienia, aplikacja nie ponawia sama (A4).
+- F06-KA3 [test]: Gdy Spotify **odrzuci dodanie** wybranej wersji, to użytkownik widzi „Nie udało się zapisać zmiany. Playlista jest bez zmian. Spróbuj ponownie.”, wybór na E4 zostaje, licznik się nie zmienia, aplikacja nie ponawia sama (A4).
 - F06-KA4 [test]: Gdy playlista zmieniła się w Spotify od wczytania, to aplikacja niczego nie zapisuje, wczytuje playlistę ponownie i pokazuje „Playlista zmieniła się w międzyczasie. Sprawdź, czy utwór nadal stoi na tej pozycji.” (A5).
 - F06-KA5 [test]: Gdy użytkownik kliknie „Zapisz” dwa razy szybko, to powstaje jedna zamiana.
 - F06-KA6 [ręcznie]: Gdy właściciel zamieni utwór na kopii playlisty na swoim koncie, to w aplikacji Spotify nowa wersja stoi na zapamiętanej pozycji, a stara zniknęła.
@@ -29,12 +29,18 @@ Zmienia jedną Pozycję na playliście: utwór niedostępny → wybrany. Numer p
 - F06-KA8 [test]: Gdy użytkownik przejdzie E1 → E2 → E4, wybierze wersję i kliknie „Anuluj” albo poziom ścieżki nawigacji, to atrapa nie dostaje żadnej operacji zapisu (N1).
 - F06-KA9 [test]: Gdy atrapa sieci zarejestruje wywołania w trakcie całej głównej ścieżki z zapisem, to wszystkie idą do Spotify, a token nie pojawia się w adresie strony ani w logach konsoli (N3).
 - F06-KA10 [test]: Gdy użytkownik zamieni powtórzony utwór na Podróżach, to licznik spada z 12 do 10, a z E3 znika jeden wiersz (N4, DEC-20).
+- F06-KA11 [test]: Gdy Spotify **przyjmie dodanie** wybranej wersji, ale odrzuci usunięcie niedostępnego utworu, to użytkownik widzi „Nowa wersja została dodana, ale nie udało się usunąć starej. Na playliście stoją teraz obie — sprawdź pozycję [n] w Spotify i spróbuj ponownie.”, licznik się nie zmienia, a aplikacja nie wysyła nic więcej (A4; wzór komunikatu z A18). Dopisane 26.11.2026 za zgodą właściciela po weryfikacji Fazy C (znalezisko Z1): kolejność dodaj→usuń (DEC-20, `docs/plan.md` 2.4) daje trzeci stan, którego karta wcześniej nie opisywała, a komunikat z F06-KA3 mówił o nim nieprawdę.
 
 ## Przypadki brzegowe i błędy
 - Sesja wygasła w trakcie zapisu: zachowanie z F01-KA5; wybór nie jest wysyłany bez ponownego „Zapisz”.
 - Brak połączenia: komunikat z sekcji 9; licznik bez zmian.
 - „Za dużo zapytań” przy zapisie: traktowane jak błąd zapisu (A4), bez automatycznego ponowienia.
 - Sukces pokazywany wyłącznie po potwierdzeniu przez Spotify (A4).
+- Zapis wywołany z pominięciem interfejsu na playliście, której nie można edytować: „Tej playlisty nie można edytować.” (N5, F06-KA7).
+- Utworu nie ma już na wskazanej pozycji we wczytanych danych: „Nie ma czego zamienić na tej pozycji.”
+- Wejście adresem na E4 cudzej playlisty: „Playlista innej osoby — nie można jej zmienić” — wariant tekstu z A2 dla tego ekranu; na E4 nie ma wtedy „Zapisz” (N5).
+
+Trzy teksty wyżej dopisane 26.11.2026 za zgodą właściciela po weryfikacji Fazy C (znalezisko Z3): powstały w kodzie w sesji F06, a `design.md` sekcja 13 wymaga, by teksty komunikatów mieszkały w kartach.
 
 ## Ochrona danych
 Poziom P0, bramka prawdziwych danych z sekcji 7 przed pierwszą zamianą na prawdziwym koncie. Testy na atrapie; prawdziwe sprawdzenie robi właściciel sam, na kopii playlisty (zadanie 6 w sekcji 13). Karta zawsze przechodzi weryfikację Fazy C (DEC-5).

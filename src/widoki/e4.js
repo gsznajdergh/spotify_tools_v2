@@ -73,6 +73,25 @@ export const ETYKIETA_ZAPISYWANIE = 'Zapisywanie…';
 /** Nieudany zapis (F06-KA3). Playlista zostaje bez zmian, wybór zostaje. */
 export const KOMUNIKAT_BLEDU_ZAPISU = 'Nie udało się zapisać zmiany. Playlista jest bez zmian. Spróbuj ponownie.';
 
+/**
+ * Dodanie przeszło, usunięcie nie — trzeci stan zapisu (F06-KA11).
+ *
+ * Numer pozycji wchodzi w treść, bo użytkownik ma gdzie zajrzeć w Spotify.
+ * Przy powtórzonym utworze pozycji jest więcej niż jedna (DEC-20).
+ */
+export function komunikatNiedokonczonejZamiany(numery = []) {
+  return 'Nowa wersja została dodana, ale nie udało się usunąć starej. '
+    + `Na playliście stoją teraz obie — sprawdź ${opisPozycji(numery)} w Spotify i spróbuj ponownie.`;
+}
+
+/** „pozycję 12”, „pozycje 15 i 25” — tak samo jak dopisek o wystąpieniach na E3. */
+function opisPozycji(numery = []) {
+  const lista = [...numery].sort((a, b) => a - b);
+  if (lista.length === 0) return 'tę pozycję';
+  if (lista.length === 1) return `pozycję ${lista[0]}`;
+  return `pozycje ${lista.slice(0, -1).join(', ')} i ${lista[lista.length - 1]}`;
+}
+
 /** Playlista zmieniła się od wczytania — nie zapisujemy niczego (F06-KA4, A5). */
 export const KOMUNIKAT_PLAYLISTA_ZMIENIONA = 'Playlista zmieniła się w międzyczasie. Sprawdź, czy utwór nadal stoi na tej pozycji.';
 

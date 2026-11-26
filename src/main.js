@@ -47,6 +47,7 @@ import {
 import { licznikNiedostepnych } from './spotify/dostepnosc.js';
 import { szukajZamiennikow } from './spotify/szukanie.js';
 import {
+  BladNiedokonczonejZamiany,
   BladZablokowanegoZapisu,
   nanieszZamiane,
   wersjaPlaylisty,
@@ -58,6 +59,7 @@ import { widokE2 } from './widoki/e2.js';
 import { widokE3 } from './widoki/e3.js';
 import {
   adresPowrotu as adresEkranuZrodlowego,
+  komunikatNiedokonczonejZamiany,
   KOMUNIKAT_BLEDU_SZUKANIA,
   KOMUNIKAT_BLEDU_ZAPISU,
   KOMUNIKAT_PLAYLISTA_ZMIENIONA,
@@ -454,6 +456,9 @@ export function wybierzWersje(element, klucz) {
 /**
  * Komunikat nieudanego zapisu (karta F06, F06-KA3 i „Przypadki brzegowe”).
  *
+ * Nieudane usunięcie po udanym dodaniu ma własny tekst (F06-KA11): playlista
+ * jest wtedy zmieniona, więc komunikat z F06-KA3 byłby nieprawdą.
+ *
  * „Za dużo zapytań” i wyczerpany przydział karta każe traktować jak błąd
  * zapisu, bez automatycznego ponowienia (A4) — dlatego oba wpadają do reguły
  * domyślnej, a nie pokazują własnych tekstów z karty F02. Brak połączenia ma
@@ -461,6 +466,9 @@ export function wybierzWersje(element, klucz) {
  * przepisujemy, więc do komunikatu nie trafia nic z konta ani z utworu (N3).
  */
 export function komunikatZapisu(powod) {
+  if (powod instanceof BladNiedokonczonejZamiany) {
+    return { komunikat: komunikatNiedokonczonejZamiany(powod.numery), wariant: 'blad' };
+  }
   if (powod instanceof BladZablokowanegoZapisu) return { komunikat: powod.message, wariant: 'blad' };
   if (powod instanceof BladPolaczenia) return { komunikat: powod.message, wariant: 'blad' };
   return { komunikat: KOMUNIKAT_BLEDU_ZAPISU, wariant: 'blad' };
