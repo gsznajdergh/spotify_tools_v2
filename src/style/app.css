@@ -624,6 +624,124 @@ a.sciezka__poziom:focus-visible {
   font-size: var(--text-meta);
 }
 
+/* --- E4: wybór zamiennika (karta F05, design.md sekcje 6 i 13) --- */
+
+.zastepujesz {
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-body);
+  color: var(--color-text-subdued);
+}
+
+.zastepujesz strong { color: var(--color-text); }
+
+/* Lista wersji to `fieldset`, więc zdejmujemy jego domyślną ramkę. */
+.lista-wersji {
+  border: 0;
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.lista-wersji__legenda {
+  padding: 0 0 var(--space-3);
+  font-size: var(--text-meta);
+  color: var(--color-text-subdued);
+}
+
+.wersja {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) minmax(96px, auto);
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-xs);
+}
+
+.wersja:hover { background: var(--color-surface-2); }
+
+/* Wybrana wersja jest widoczna nie tylko kolorem: lewa krawędź w akcencie
+   (specyfikacja, sekcja 9 — informacja nie zależy od samego koloru). */
+.wersja--wybrana {
+  background: var(--color-surface-2);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.wersja__wybor { width: 20px; height: 20px; accent-color: var(--color-accent); margin: 0; }
+
+.wersja__wybor:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+
+/* Cała etykieta jest klikalna — kliknięcie w tytuł zaznacza wersję. */
+.wersja__opis {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: var(--space-4);
+  cursor: pointer;
+}
+
+.wersja__tytul { color: var(--color-text); }
+
+/* Album, rok i wykonawca są wyraźnie widoczne przy każdej wersji (A13, R5). */
+.wersja__wykonawca,
+.wersja__album,
+.wersja__rok {
+  color: var(--color-text-subdued);
+  font-size: var(--text-meta);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wersja__rok { font-variant-numeric: tabular-nums; }
+
+/* Link atrybucji (F05-KA6). Etykieta po angielsku z wytycznych Spotify. */
+.wersja__spotify {
+  justify-self: end;
+  font-size: var(--text-meta);
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: var(--color-text);
+  text-decoration: none;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  padding: var(--space-1) var(--space-3);
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.wersja__spotify:hover { border-color: var(--color-text); }
+
+.akcje-ekranu {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin-top: var(--space-6);
+}
+
+/* „Zapisz” bez wyboru jest nieaktywny (karta F05, punkt 4). */
+.akcje-ekranu .przycisk:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transform: none;
+}
+
+.akcje-ekranu .przycisk:disabled:hover { background: var(--color-accent); transform: none; }
+
+/* Link w roli przycisku („Anuluj”, „Wróć”) ma wyglądać jak przycisk. */
+.akcje-ekranu a.przycisk {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.akcje-ekranu + .tekst-pomocniczy { margin-top: var(--space-2); font-size: var(--text-meta); }
+
+.lista-wersji--szkielet { gap: var(--space-2); }
+
 /* Na wąskim ekranie kolumny schodzą pod siebie — nic się nie ucina. */
 @media (max-width: 720px) {
   .wiersz { grid-template-columns: 32px minmax(0, 1fr) 104px; }
@@ -633,4 +751,7 @@ a.sciezka__poziom:focus-visible {
   .wiersz-nd { grid-template-columns: minmax(0, 1fr) minmax(96px, auto); }
   .wiersz-nd__playlista { grid-column: 1 / -1; }
   .wiersz-nd--naglowek { display: none; }
+  .wersja { grid-template-columns: 24px minmax(0, 1fr); }
+  .wersja__opis { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .wersja__spotify { grid-column: 2; justify-self: start; }
 }

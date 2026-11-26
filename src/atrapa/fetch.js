@@ -117,9 +117,19 @@ export function wlaczAtrape({ uzytkownik = 'uzytkownik-a', dane = daneStartowe()
       return atrapa;
     },
 
-    /** Dopisuje własny utwór i jego wersje — do przypadków spoza DEC-19 (karta F00, punkt 3). */
+    /**
+     * Dopisuje własny utwór i jego wersje — do przypadków spoza DEC-19
+     * (karta F00, punkt 3).
+     *
+     * Dopisane wersje widzi też `GET /v1/search`: szukanie dopasowuje je po
+     * tytule bazowym, tak samo jak wersje z `NIEDOSTEPNE_DEF` (karta F05,
+     * „Ochrona danych”: przypadki dopisane w testach).
+     */
     dopiszUtwor({ klucz, utwor: opisUtworu, wersje = [] }) {
       atrapa.dane.wersje[klucz] = wersje.map((w, nr) => utwor({ id: `${opisUtworu.id}-w${nr + 1}`, ...w }));
+      // Tytuł bazowy utworu, po którym wyszukiwanie znajdzie te wersje.
+      atrapa.dane.tytulyDopisane = atrapa.dane.tytulyDopisane ?? {};
+      atrapa.dane.tytulyDopisane[klucz] = opisUtworu.tytul;
       return utwor({ ...opisUtworu, dostepny: false });
     },
 
@@ -441,6 +451,17 @@ function wynikiSzukania(dane, parametry, { limit, offset }) {
     if (tytulBazowy(def.utwor.tytul) !== bazowy) continue;
     wszystkie = dane.wersje[klucz] ?? [];
     break;
+  }
+
+  // Utwory dopisane w testach przez `dopiszUtwor` — nie ma ich w DEC-19,
+  // a bez nich nie da się sprawdzić przypadków, których dane startowe nie
+  // obejmują (np. siedmiu wersji tego samego wykonawcy — F05-KA1).
+  if (wszystkie.length === 0) {
+    for (const [klucz, tytul] of Object.entries(dane.tytulyDopisane ?? {})) {
+      if (tytulBazowy(tytul) !== bazowy) continue;
+      wszystkie = dane.wersje[klucz] ?? [];
+      break;
+    }
   }
 
   if (szukanyWykonawca) {

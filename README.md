@@ -17,7 +17,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 | F02 | Playlisty i licznik niedostępnych | MVP-1 | gotowa | sprawdzona na prawdziwym koncie 25.11.2026 |
 | F03 | Playlista i lista utworów niedostępnych | MVP-1 | gotowa | atrybucja Spotify w stopce E2 i E3 |
 | F04 | Lista utworów niedostępnych | — | scalona z F03 (DEC-5) | — |
-| F05 | Wyszukiwanie zamienników | MVP-1 | do zrobienia | — |
+| F05 | Wyszukiwanie zamienników | MVP-1 | gotowa | do sprawdzenia na prawdziwym koncie (punkt kontrolny: widać wersje, nic się nie zmienia) |
 | F06 | Zapis zamiany na playliście | MVP-1 | do zrobienia | [uzupełnia: Faza C — docs/weryfikacja/F06.md] |
 | F07 | Odsłuch w aplikacji przed wyborem | MVP-2 | do zrobienia | — |
 | F08 | Publikacja i dostęp dla kilku osób | MVP-2 | do zrobienia | — |
@@ -30,6 +30,8 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 - F01: ekran logowania w trybie atrapy ma dodatkowy wybór konta fikcyjnego (Użytkownik A / Użytkownik B). Bez niego nie da się ręcznie sprawdzić niezmiennika N6 opisanego w karcie F01 (`docs/plan.md`, D19). Poza trybem atrapy tego wyboru nie ma.
 - F02: na ekranie „Playlisty” widać tylko playlisty, które możesz poprawić: własne — prywatne i publiczne — oraz cudze współtworzone. Playlisty obserwowane, których nie możesz edytować, nie pokazują się wcale; specyfikacja (A2) przewidywała dla nich kafelek bez liczby utworów. Decyzja właściciela z 25.11.2026, `docs/plan.md` 2.16. Licznik się przez to nie zmienia — tych playlist i wcześniej nie liczył.
 - F02: licznik obejmuje na razie tylko playlisty. Polubione utwory dochodzą do niego w karcie F09 (`docs/plan.md` 2.16).
+- F05: link przy każdej wersji na ekranie „Wybierz zamiennik” ma angielską etykietę „PLAY ON SPOTIFY”, choć cały interfejs jest polski. Wytyczne marki Spotify dopuszczają tylko trzy etykiety i wszystkie są po angielsku — to nazwany wyjątek od A9 (`docs/plan.md`, 2.12 i sekcja 10 P4).
+- F05: przycisk „Zapisz” na ekranie „Wybierz zamiennik” jest aktywny po wybraniu wersji, ale jeszcze nic nie zapisuje — zapis dochodzi w karcie F06. Dzięki temu żadna playlista nie zmienia się bez „Zapisz” (N1).
 - F01: gdy w `.env` nie ma `VITE_SPOTIFY_CLIENT_ID`, przycisk logowania prowadzi na stronę Spotify z pustym identyfikatorem i Spotify odpowiada błędem. To ustawienie, nie błąd aplikacji — karta F01 nie opisuje komunikatu dla brakującej konfiguracji.
 
 ## Znane ograniczenia

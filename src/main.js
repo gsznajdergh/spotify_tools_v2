@@ -5,8 +5,9 @@
  * z listą uprawnień, powrót wymienia kod na token (PKCE), a „Wyloguj” czyści
  * pamięć karty i wraca na E0. Po karcie F02 E1 wczytuje wszystkie playlisty
  * i utwory playlist do edycji, pokazuje postęp w trakcie i licznik
- * niedostępnych na przycisku. Pozostałe ekrany mają na razie zastępczy tekst
- * i dochodzą w kartach F03, F05 i F06.
+ * niedostępnych na przycisku. Po karcie F03 działają E2 i E3, a po karcie F05
+ * E4 pokazuje do 5 dostępnych wersji niedostępnego utworu i pozwala wybrać
+ * jedną; zapis wybranej wersji dochodzi w karcie F06.
  *
  * Tryb atrapy (zmienna VITE_TRYB_ATRAPY=tak) podstawia atrapę Spotify pod
  * `fetch` i nie wychodzi z przeglądarki: zamiast przejścia na stronę Spotify
@@ -14,7 +15,13 @@
  * dokładnie tą samą ścieżką co na produkcji. Konto fikcyjne wybiera się na E0.
  */
 
-import { BladSesji, BladSpotify } from './spotify/zapytania.js';
+import {
+  BladLimitu,
+  BladPolaczenia,
+  BladPrzydzialu,
+  BladSesji,
+  BladSpotify,
+} from './spotify/zapytania.js';
 import {
   czyZalogowany,
   kontoWSesji,
@@ -29,11 +36,12 @@ import {
   adresPowrotu,
 } from './spotify/logowanie.js';
 import { czyTrwaWczytywanie, wczytajPlaylisty, wczytajWszystko } from './spotify/playlisty.js';
+import { szukajZamiennikow } from './spotify/szukanie.js';
 import { widokE0 } from './widoki/e0.js';
 import { widokE1 } from './widoki/e1.js';
 import { widokE2 } from './widoki/e2.js';
 import { widokE3 } from './widoki/e3.js';
-import { widokE4 } from './widoki/e4.js';
+import { KOMUNIKAT_BLEDU_SZUKANIA, widokE4 } from './widoki/e4.js';
 import { dialogSesjaWygasla, KOMUNIKATY_LOGOWANIA } from './widoki/sesja.js';
 
 /** Czy aplikacja działa na atrapie. */
@@ -80,6 +88,37 @@ export function zapomnijStanE1() {
   stanE1.licznik = 0;
   stanE1.wczytywanie = null;
   stanE1.blad = null;
+}
+
+/**
+ * Stan ekranu E4 między odrysowaniami (karta F05).
+ *
+ * `klucz` to „<id playlisty>/<numer>” — po nim rozpoznajemy, że użytkownik
+ * wszedł na INNĄ pozycję i trzeba szukać od nowa. `szukano` pilnuje, żeby
+ * każde odrysowanie ekranu (np. po „wstecz”) nie wysyłało zapytań ponownie.
+ * `wybrana` startuje pusta: żadna wersja nie jest zaznaczona domyślnie (A1).
+ */
+const stanE4 = {
+  klucz: null,
+  utwor: null,
+  wersje: [],
+  tryb: null,
+  szukanie: false,
+  szukano: false,
+  blad: null,
+  wybrana: null,
+};
+
+/** Czyści ekran E4 — przy wejściu na inną pozycję i przy wylogowaniu (N6). */
+export function zapomnijStanE4() {
+  stanE4.klucz = null;
+  stanE4.utwor = null;
+  stanE4.wersje = [];
+  stanE4.tryb = null;
+  stanE4.szukanie = false;
+  stanE4.szukano = false;
+  stanE4.blad = null;
+  stanE4.wybrana = null;
 }
 
 /**
@@ -134,13 +173,7 @@ export async function narysuj(element, adres = '#logowanie') {
       return;
     }
 
-    const numer = Number(czesci[2]);
-    element.innerHTML = widokE4({
-      playlista: znajdzPlayliste(czesci[1]),
-      numer: Number.isFinite(numer) ? numer : null,
-      skad: czesci[3] === 'e3' ? 'e3' : 'e2',
-      konto: kontoWSesji(),
-    });
+    await pokazZamiennik(element, czesci);
     return;
   }
 
@@ -231,6 +264,146 @@ export async function pokazPlaylisty(element, { odczekaj } = {}) {
 
   stanE1.wczytywanie = null;
   rysujE1(element);
+}
+
+// ---------------------------------------------------------------------------
+// E4 — wybór zamiennika (karta F05)
+// ---------------------------------------------------------------------------
+
+/**
+ * Komunikat nieudanego wyszukiwania (karta F05, „Przypadki brzegowe i błędy”).
+ *
+ * „Za dużo zapytań”, wyczerpany przydział i brak połączenia mają własne teksty
+ * ustalone w specyfikacji i w karcie F02 — używamy ich. Każdy inny błąd
+ * dostaje tekst z karty F05. Treści odpowiedzi Spotify nie przepisujemy,
+ * więc do komunikatu nie trafi nic z danych konta ani z utworu (N3).
+ */
+export function komunikatSzukania(powod) {
+  if (powod instanceof BladLimitu) return powod.message;
+  if (powod instanceof BladPrzydzialu) return powod.message;
+  if (powod instanceof BladPolaczenia) return powod.message;
+  return KOMUNIKAT_BLEDU_SZUKANIA;
+}
+
+/** Rysuje E4 ze stanu, który trzyma `stanE4`. */
+function rysujE4(element, { playlista, numer, skad }) {
+  element.innerHTML = widokE4({
+    playlista,
+    numer,
+    skad,
+    utwor: stanE4.utwor,
+    wersje: stanE4.wersje,
+    tryb: stanE4.tryb,
+    szukanie: stanE4.szukanie,
+    blad: stanE4.blad,
+    wybrana: stanE4.wybrana,
+    konto: kontoWSesji(),
+  });
+}
+
+/**
+ * E4: pokazuje pozycję, którą zamieniamy, i szuka dostępnych wersji
+ * (karta F05, punkty 1–2).
+ *
+ * Wyszukiwanie startuje raz na pozycję. Wejście na E4 drugi raz tą samą trasą
+ * („wstecz”, odrysowanie po zmianie adresu) rysuje to, co już jest — Spotify
+ * nie dostaje kolejnych zapytań (R4).
+ */
+async function pokazZamiennik(element, czesci) {
+  const idPlaylisty = czesci[1] ?? null;
+  const surowyNumer = Number(czesci[2]);
+  const numer = Number.isFinite(surowyNumer) ? surowyNumer : null;
+  const skad = czesci[3] === 'e3' ? 'e3' : 'e2';
+  const playlista = znajdzPlayliste(idPlaylisty);
+  const ekran = { playlista, numer, skad };
+
+  const klucz = `${idPlaylisty}/${numer}`;
+  if (stanE4.klucz !== klucz) {
+    zapomnijStanE4();
+    stanE4.klucz = klucz;
+    stanE4.utwor = pozycjaPlaylisty(playlista, numer)?.utwor ?? null;
+  }
+
+  // Brak pozycji: wejście adresem na numer, którego na playliście nie ma.
+  // Widok pokazuje komunikat i „Wróć”; nie ma czego szukać.
+  if (!stanE4.utwor) {
+    rysujE4(element, ekran);
+    return;
+  }
+
+  if (stanE4.szukano || stanE4.szukanie) {
+    rysujE4(element, ekran);
+    return;
+  }
+
+  await szukajWersji(element, ekran);
+}
+
+/** Pozycja playlisty po numerze (numery liczymy od 1). */
+export function pozycjaPlaylisty(playlista, numer) {
+  if (!playlista || numer === null) return null;
+  return (playlista.pozycje ?? []).find((p) => p.numer === numer) ?? null;
+}
+
+/**
+ * Samo wyszukiwanie: pokazuje, że trwa, potem wersje albo komunikat błędu
+ * z przyciskiem „Spróbuj ponownie”. Nic nie jest zapisywane (karta F05).
+ */
+async function szukajWersji(element, ekran) {
+  stanE4.szukanie = true;
+  stanE4.blad = null;
+  rysujE4(element, ekran);
+
+  try {
+    const { wersje, tryb } = await szukajZamiennikow({
+      utwor: stanE4.utwor,
+      konto: kontoWSesji(),
+    });
+    stanE4.wersje = wersje;
+    stanE4.tryb = tryb;
+    stanE4.szukano = true;
+  } catch (powod) {
+    stanE4.szukanie = false;
+    if (powod instanceof BladSesji) {
+      pokazSesjaWygasla(element);
+      return;
+    }
+    stanE4.wersje = [];
+    stanE4.tryb = null;
+    stanE4.blad = { komunikat: komunikatSzukania(powod) };
+  }
+
+  stanE4.szukanie = false;
+  rysujE4(element, ekran);
+}
+
+/**
+ * Zapisuje wybraną wersję w stanie ekranu i odrysowuje E4.
+ *
+ * Wybór zostaje w pamięci karty, nie w Spotify: zapis dochodzi w karcie F06
+ * i tylko po kliknięciu „Zapisz” (N1).
+ */
+export function wybierzWersje(element, klucz) {
+  if (!klucz) return;
+  stanE4.wybrana = klucz;
+  const czesci = (window?.location?.hash || '').split('/');
+  rysujE4(element, {
+    playlista: znajdzPlayliste(czesci[1]),
+    numer: Number.isFinite(Number(czesci[2])) ? Number(czesci[2]) : null,
+    skad: czesci[3] === 'e3' ? 'e3' : 'e2',
+  });
+  // Po odrysowaniu pole radio jest nowe — zaznaczenie wraca z `checked`,
+  // ale fokus trzeba przenieść z powrotem, żeby klawiatura nie uciekła
+  // na początek strony.
+  element.querySelector?.(`[data-akcja="wybierz-wersje"][data-wersja="${klucz}"]`)?.focus();
+}
+
+/** Ponowienie po błędzie wyszukiwania — „Spróbuj ponownie” na E4. */
+async function ponowSzukanie(element, trasa) {
+  const czesci = trasa.split('/');
+  stanE4.szukano = false;
+  stanE4.blad = null;
+  await pokazZamiennik(element, czesci);
 }
 
 /**
@@ -328,9 +501,10 @@ async function kliknieto(element, cel) {
     wyloguj();
     stanLogowaniaNaEkranie.blad = null;
     stanLogowaniaNaEkranie.ponownie = false;
-    // Po wylogowaniu nie zostaje nic z poprzedniego konta — także playlisty
-    // i licznik na ekranie (N6, A10).
+    // Po wylogowaniu nie zostaje nic z poprzedniego konta — także playlisty,
+    // licznik i wybrana wersja na E4 (N6, A10).
     zapomnijStanE1();
+    zapomnijStanE4();
     ustawTrase('#logowanie');
     await narysuj(element, '#logowanie');
     return;
@@ -353,9 +527,12 @@ async function kliknieto(element, cel) {
 
   if (akcja === 'odswiez') {
     const trasa = window.location.hash || '#playlisty';
-    // „Odśwież” na E1 wczytuje wszystko ponownie (A6); gdzie indziej to tylko
-    // „Spróbuj ponownie” z komunikatu błędu.
-    if (trasa.split('/')[0] === '#playlisty') await pokazPlaylisty(element);
+    const ekran = trasa.split('/')[0];
+    // „Odśwież” na E1 wczytuje wszystko ponownie (A6). Na E4 ten sam przycisk
+    // nosi napis „Spróbuj ponownie” i ponawia samo wyszukiwanie wersji
+    // (karta F05, „Przypadki brzegowe i błędy”).
+    if (ekran === '#playlisty') await pokazPlaylisty(element);
+    else if (ekran === '#zamiennik') await ponowSzukanie(element, trasa);
     else await narysuj(element, trasa);
   }
 }
@@ -377,6 +554,13 @@ export async function start() {
     if (zdarzenie.target?.dataset?.pole === 'konto-atrapy') {
       kontoAtrapy = zdarzenie.target.value;
       if (atrapaUchwyt) atrapaUchwyt.uzytkownik = kontoAtrapy;
+      return;
+    }
+    // Wybór wersji na E4 (karta F05, punkt 4). Przeglądarka sama pilnuje
+    // wyboru jednokrotnego i obsługi klawiatury — my tylko zapisujemy wybór
+    // i odrysowujemy ekran, żeby „Zapisz” stał się aktywny.
+    if (zdarzenie.target?.dataset?.akcja === 'wybierz-wersje') {
+      wybierzWersje(element, zdarzenie.target.value);
     }
   });
 
