@@ -40,6 +40,7 @@ import {
 import { komunikatZapisu } from '../src/main.js';
 import { wierszeNiedostepnych } from '../src/widoki/e3.js';
 import {
+  ETYKIETA_ZAPISZ,
   ETYKIETA_ZAPISYWANIE,
   KOMUNIKAT_BLEDU_ZAPISU,
   KOMUNIKAT_CUDZA_PLAYLISTA,
@@ -132,6 +133,19 @@ async function pierwszaWersja(utwor) {
 /** Zapisy (POST/PUT/DELETE), które atrapa obsłużyła. */
 function zapisy() {
   return atrapa.zapisy;
+}
+
+/**
+ * Sam przycisk „Zapisz” z HTML ekranu E4, od znacznika do znacznika.
+ *
+ * Stan przycisku sprawdzamy na nim, nie na całym ekranie: `aria-disabled`
+ * i `disabled` pojawią się na E4 także przy innych elementach — w karcie F07
+ * na przyciskach odsłuchu dla konta bez Premium (design.md, sekcja 13).
+ * Oczekiwanie postawione na całym HTML pękłoby wtedy bez winy karty F06
+ * (znalezisko Z5 z weryfikacji Fazy C).
+ */
+function przyciskZapisu(html) {
+  return html.match(/<button[^>]*data-akcja="zapisz-zamiane"[\s\S]*?<\/button>/)?.[0] ?? '';
 }
 
 /**
@@ -354,18 +368,22 @@ describe('F06-KA3 · błąd zapisu: komunikat, wybór zostaje, licznik bez zmian
     expect(html).toContain('role="alert"');
     expect(html).toContain('checked');
     // Przycisk wraca do stanu aktywnego (design.md, sekcja 13).
-    expect(html).toContain('data-akcja="zapisz-zamiane"');
-    expect(html).not.toContain('aria-disabled="true"');
-    expect(html).not.toContain(ETYKIETA_ZAPISYWANIE);
+    const przycisk = przyciskZapisu(html);
+    expect(przycisk).toContain(ETYKIETA_ZAPISZ);
+    expect(przycisk).not.toContain('disabled');
+    expect(przycisk).not.toContain(ETYKIETA_ZAPISYWANIE);
   });
 
-  it('„za dużo zapytań” i wyczerpany przydział są traktowane jak błąd zapisu', async () => {
+  it.each([
+    ['za-duzo-zapytan'],
+    ['przydzial-wyczerpany'],
+  ])('%s przy zapisie jest traktowane jak błąd zapisu, bez ponawiania', async (nazwaScenariusza) => {
     const playlisty = await wczytane();
     const playlista = playlistaPoNazwie(playlisty, 'Poranek');
     const utwor = pozycja(playlista, 12).utwor;
     const wersja = await pierwszaWersja(utwor);
 
-    atrapa.scenariusz('za-duzo-zapytan', { sciezka: '/v1/playlists/pl-poranek/items' });
+    atrapa.scenariusz(nazwaScenariusza, { sciezka: '/v1/playlists/pl-poranek/items' });
 
     let powod = null;
     try {
@@ -457,6 +475,32 @@ describe('F06-KA5 · dwa szybkie kliknięcia „Zapisz” dają jedną zamianę'
     expect(po.filter((x) => x.adres === wersja.adres)).toHaveLength(1);
   });
 
+  it('zapis innej pozycji nie dostaje wyniku zapisu, który już trwa', async () => {
+    const playlisty = await wczytane();
+    const playlista = playlistaPoNazwie(playlisty, 'Poranek');
+    const pierwszaPozycja = pozycja(playlista, 12).utwor;
+    const drugaPozycja = pozycja(playlista, 20).utwor;
+    const wersjaA = await pierwszaWersja(pierwszaPozycja);
+    const wersjaB = await pierwszaWersja(drugaPozycja);
+
+    const a = zapiszZamiane({
+      playlista, utwor: pierwszaPozycja, adresWybranej: kluczWersji(wersjaA), odczekaj: async () => {},
+    });
+    const b = zapiszZamiane({
+      playlista, utwor: drugaPozycja, adresWybranej: kluczWersji(wersjaB), odczekaj: async () => {},
+    });
+
+    // To są dwa osobne zapisy, nie jeden oddany dwa razy (znalezisko Z8
+    // z weryfikacji Fazy C). Czy oba się udadzą, to inna sprawa: dwa zapisy
+    // naraz na tej samej playliście mogą się rozminąć na sprawdzeniu wersji
+    // (A5) i wtedy drugi kończy się błędem — ale swoim, nie cudzym.
+    expect(b).not.toBe(a);
+
+    const wynikA = await a.catch((powod) => powod);
+    const wynikB = await b.catch((powod) => powod);
+    expect(wynikB).not.toBe(wynikA);
+  });
+
   it('w trakcie zapisu „Zapisz” pokazuje „Zapisywanie…” i jest nieaktywny', async () => {
     const playlisty = await wczytane();
     const playlista = playlistaPoNazwie(playlisty, 'Poranek');
@@ -473,9 +517,10 @@ describe('F06-KA5 · dwa szybkie kliknięcia „Zapisz” dają jedną zamianę'
       zapisywanie: true,
     });
 
-    expect(html).toContain(ETYKIETA_ZAPISYWANIE);
-    expect(html).toContain('aria-disabled="true"');
-    expect(html).toContain('disabled');
+    const przycisk = przyciskZapisu(html);
+    expect(przycisk).toContain(ETYKIETA_ZAPISYWANIE);
+    expect(przycisk).toContain('aria-disabled="true"');
+    expect(przycisk).toContain('disabled');
   });
 });
 
@@ -559,6 +604,9 @@ describe('F06-KA8 · ścieżka E1 → E2 → E4 bez „Zapisz” nie zapisuje ni
 });
 
 describe('F06-KA9 · cała ścieżka z zapisem nie wychodzi poza Spotify (N3)', () => {
+  // Druga połowa dowodu z F06-KA9 — „token nie pojawia się w adresie strony” —
+  // leży w `testy/f01-logowanie.test.js` (F01-KA3), bo adres strony ustawia
+  // logowanie, nie zapis. Tamtego testu nie dublujemy tutaj.
   it('wszystkie wywołania idą do Spotify, token tylko w nagłówku, konsola czysta', async () => {
     const logi = [vi.spyOn(console, 'log'), vi.spyOn(console, 'error'), vi.spyOn(console, 'warn')];
 

@@ -18,7 +18,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 | F03 | Playlista i lista utworów niedostępnych | MVP-1 | gotowa | atrybucja Spotify w stopce E2 i E3 |
 | F04 | Lista utworów niedostępnych | — | scalona z F03 (DEC-5) | — |
 | F05 | Wyszukiwanie zamienników | MVP-1 | gotowa | do sprawdzenia na prawdziwym koncie (punkt kontrolny: widać wersje, nic się nie zmienia) |
-| F06 | Zapis zamiany na playliście | MVP-1 | gotowa | do zrobienia: Faza C (DEC-5) i punkt kontrolny pełnej ścieżki; zamiana na prawdziwym koncie dopiero po bramce danych |
+| F06 | Zapis zamiany na playliście | MVP-1 | gotowa | Faza C 26.11.2026: WARNING — `docs/weryfikacja/F06.md`; zamiana na prawdziwym koncie dopiero po bramce danych |
 | F07 | Odsłuch w aplikacji przed wyborem | MVP-2 | do zrobienia | — |
 | F08 | Publikacja i dostęp dla kilku osób | MVP-2 | do zrobienia | — |
 | F09 | Polubione utwory | MVP-2 | do zrobienia | [uzupełnia: Faza C — docs/weryfikacja/F09.md] |

@@ -55,9 +55,6 @@ export const KOMUNIKAT_BRAK_EDYCJI = 'Tej playlisty nie można edytować.';
 /** Nie ma czego zamienić: brak wyboru albo utworu już nie ma na playliście. */
 export const KOMUNIKAT_NIC_DO_ZAMIANY = 'Nie ma czego zamienić na tej pozycji.';
 
-/** Ile adresów przyjmuje jedno wywołanie `POST` i `DELETE` (2.4). */
-export const MAKS_ADRESOW = 100;
-
 // ---------------------------------------------------------------------------
 
 /**
@@ -106,12 +103,29 @@ export function czyTrwaZapis() {
 }
 
 /**
+ * Co dokładnie zapisujemy: playlista, zamieniany utwór i wybrana wersja.
+ *
+ * Po tym kluczu rozpoznajemy, że drugie wywołanie to TO SAMO kliknięcie
+ * „Zapisz” jeszcze raz, a nie inna zamiana. Bez klucza drugie wywołanie
+ * dostawałoby wynik pierwszego zapisu — przy innej pozycji trafiłby on do
+ * `nanieszZamiane` dla złej pozycji (znalezisko Z8 z weryfikacji Fazy C).
+ */
+function kluczZapisu({ playlista, utwor, adresWybranej } = {}) {
+  return [playlista?.id ?? '', utwor?.adres ?? '', adresWybranej ?? ''].join('|');
+}
+
+/**
  * Zapisuje zamianę jednego niedostępnego utworu na wybraną wersję.
  *
- * Drugie wywołanie w trakcie zapisu NIE uruchamia drugiego zapisu — oddaje to,
- * co już trwa. Dzięki temu dwa szybkie kliknięcia „Zapisz” dają jedną zamianę
- * (F06-KA5) i da się to sprawdzić testem, bez klikania w przeglądarce. Ta sama
- * ochrona co w `wczytajWszystko()` w `playlisty.js`.
+ * Drugie wywołanie tego samego zapisu w trakcie trwania NIE uruchamia drugiego
+ * zapisu — oddaje to, co już trwa. Dzięki temu dwa szybkie kliknięcia „Zapisz”
+ * dają jedną zamianę (F06-KA5) i da się to sprawdzić testem, bez klikania
+ * w przeglądarce. Ta sama ochrona co w `wczytajWszystko()` w `playlisty.js`.
+ *
+ * „Tego samego” rozstrzyga klucz z `kluczZapisu`: zapis innej pozycji albo
+ * innej playlisty jest osobnym zapisem i nie dostaje wyniku poprzedniego.
+ * Z interfejsu to dziś nieosiągalne (E4 blokuje przycisk i po udanym zapisie
+ * schodzi z ekranu), ale karta F09 doda drugą drogę zapisu.
  *
  * @param {object} opcje
  * @param {object} opcje.playlista — playlista ze stanu E1 (`id`, `mozliwaEdycja`,
@@ -123,9 +137,15 @@ export function czyTrwaZapis() {
  *   `numery` to pozycje, które zamiana objęła — licznik maleje o ich liczbę (N4)
  */
 export function zapiszZamiane(opcje) {
-  if (trwa) return trwa;
-  trwa = zapisz(opcje).finally(() => { trwa = null; });
-  return trwa;
+  const klucz = kluczZapisu(opcje);
+  if (trwa && trwa.klucz === klucz) return trwa.obietnica;
+
+  const obietnica = zapisz(opcje).finally(() => {
+    // Sprzątamy tylko po sobie: inny zapis mógł w tym czasie przejąć `trwa`.
+    if (trwa?.obietnica === obietnica) trwa = null;
+  });
+  trwa = { klucz, obietnica };
+  return obietnica;
 }
 
 async function zapisz({ playlista, utwor, adresWybranej, odczekaj } = {}) {
@@ -136,7 +156,6 @@ async function zapisz({ playlista, utwor, adresWybranej, odczekaj } = {}) {
 
   const numery = numeryDoZamiany(playlista, utwor);
   if (numery.length === 0) throw new BladZablokowanegoZapisu(KOMUNIKAT_NIC_DO_ZAMIANY);
-  if (numery.length > MAKS_ADRESOW) throw new BladZablokowanegoZapisu(KOMUNIKAT_NIC_DO_ZAMIANY);
 
   // --- Krok 1: czy playlista nie zmieniła się od wczytania (A5, D9) ---
   const teraz = await wersjaPlaylisty(playlista.id, { odczekaj });
