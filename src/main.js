@@ -29,6 +29,7 @@
 
 import {
   BladDostepu,
+  BladKontaSpozaListy,
   BladLimitu,
   BladPolaczenia,
   BladPrzydzialu,
@@ -288,6 +289,9 @@ export async function narysuj(element, adres = '#logowanie') {
   // wszystko tak samo jak na E1, z postępem na ekranie (karta F03).
   if (trasa === '#playlista' || trasa === '#niedostepne' || trasa === '#zamiennik') {
     await upewnijSieZeWczytane(element);
+    // Wczytywanie mogło skończyć sesję — konto spoza listy dostępu (F08-KA3).
+    // E0 jest już narysowany, więc nie rysujemy na nim pustego E2/E3/E4.
+    if (!czyZalogowany()) return;
     const czesci = adres.split('/');
 
     if (trasa === '#playlista') {
@@ -389,6 +393,10 @@ export async function pokazPlaylisty(element, { odczekaj } = {}) {
     stanE1.licznik = wynik.licznik;
     stanE1.blad = wynik.blad;
   } catch (powod) {
+    if (powod instanceof BladKontaSpozaListy) {
+      pokazBrakDostepuKonta(element);
+      return;
+    }
     const opis = opiszBlad(powod);
     if (opis.sesjaWygasla) {
       stanE1.wczytywanie = null;
@@ -400,6 +408,31 @@ export async function pokazPlaylisty(element, { odczekaj } = {}) {
 
   stanE1.wczytywanie = null;
   rysujE1(element);
+}
+
+/**
+ * Konto spoza listy dostępu w panelu Spotify (karta F08, F08-KA3).
+ *
+ * Spotify wydało token, ale `GET /me` odpowiedziało 403. Z takim tokenem nic
+ * się nie da zrobić, więc go usuwamy — jak przy „Wyloguj” (N6) — i wracamy
+ * na E0 z komunikatem z karty, zamiast pokazywać błąd techniczny na E1.
+ * Bez przycisku „Spróbuj ponownie”: dostęp nadaje właściciel w panelu Spotify,
+ * ponowienie nic nie zmieni.
+ */
+function pokazBrakDostepuKonta(element) {
+  wyloguj();
+  zapomnijStanE1();
+  zapomnijStanE4();
+  sukcesPoZapisie = null;
+  stanLogowaniaNaEkranie.blad = KOMUNIKATY_LOGOWANIA['brak-dostepu'];
+  stanLogowaniaNaEkranie.ponownie = false;
+  ustawTrase('#logowanie');
+  element.innerHTML = widokE0({
+    blad: stanLogowaniaNaEkranie.blad,
+    ponownie: false,
+    atrapa: trybAtrapy(),
+    kontoAtrapy,
+  });
 }
 
 /**

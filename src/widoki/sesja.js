@@ -90,11 +90,13 @@ export function toast(tresc) {
     <div class="toast" role="status">${tekst(tresc)}</div>`;
 }
 
-/** Komunikaty nieudanego logowania (karta F01: F01-KA2 i przypadki brzegowe). */
+/** Komunikaty nieudanego logowania (karta F01: F01-KA2 i przypadki brzegowe; karta F08: F08-KA3). */
 export const KOMUNIKATY_LOGOWANIA = {
   odmowa: 'Bez dostępu do playlist aplikacja nie może działać.',
   blad: 'Nie udało się zalogować. Spróbuj ponownie.',
   'brak-polaczenia': 'Brak połączenia ze Spotify. Sprawdź internet i spróbuj ponownie.',
+  // Konto spoza listy dostępu w panelu Spotify (karta F08, F08-KA3).
+  'brak-dostepu': 'Twoje konto nie ma jeszcze dostępu do aplikacji. Poproś właściciela o dodanie.',
 };
 
 /**

@@ -5,12 +5,23 @@
  * Spotify i dokłada komunikaty nieudanego logowania jako „komunikat w treści”
  * nad przyciskiem — z opcjonalnym przyciskiem „Spróbuj ponownie” przy braku
  * połączenia (design.md, sekcja 13; karta F01, przypadki brzegowe).
+ * Karta F08 dokłada informację o danych (F08-KA4) i komunikat dla konta
+ * spoza listy dostępu (F08-KA3; tekst w `sesja.js`).
  *
  * Widok zwraca HTML jako tekst, bez dotykania DOM — dzięki temu testy nie
  * potrzebują przeglądarki.
  */
 
 import { stopka } from './sesja.js';
+
+/**
+ * Informacja o danych na E0 (karta F08 punkt 3, F08-KA4) — przepisana z karty
+ * co do znaku. Zastępuje wcześniejsze zdanie z karty F00 („Aplikacja nie ma
+ * własnych kont i nic nie przechowuje…”) — design.md przewiduje na E0 jedną
+ * informację o danych, a karta F08 podaje jej brzmienie.
+ */
+export const INFORMACJA_O_DANYCH = 'Aplikacja odczytuje Twoje playlisty w Spotify i niczego nie przechowuje. '
+  + 'Zmienia playlistę tylko wtedy, gdy klikniesz „Zapisz”.';
 
 /** Konta atrapy do wyboru w trybie atrapy (karta F01, „Jak sprawdzić ręcznie”). */
 const KONTA_ATRAPY = [
@@ -68,9 +79,8 @@ export function widokE0({
         Zaloguj przez Spotify
       </button>
       ${wyborKonta}
-      <p class="tekst-pomocniczy">
-        Aplikacja nie ma własnych kont i nic nie przechowuje. Dane Twoich playlist
-        zostają w Spotify.
+      <p class="tekst-pomocniczy" data-element="informacja-o-danych">
+        ${INFORMACJA_O_DANYCH}
       </p>
       ${stopka()}
     </div>

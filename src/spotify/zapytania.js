@@ -79,6 +79,23 @@ export class BladDostepu extends BladSpotify {
   }
 }
 
+/**
+ * Konto spoza listy dostępu aplikacji w panelu Spotify (karta F08, F08-KA3).
+ *
+ * W trybie deweloperskim Spotify wpuszcza takie konto na stronę logowania
+ * i wydaje token, ale już pierwsze zapytanie `GET /me` kończy się kodem 403
+ * (docs/plan.md 2.12, D45f). `GET /me` nie wymaga żadnego dodatkowego
+ * uprawnienia, więc 403 na tym zapytaniu może znaczyć tylko brak dostępu
+ * konta — rozpoznaje to `pobierzKonto` w `logowanie.js`, nie ta warstwa.
+ * Tekst przepisany z F08-KA3 co do znaku.
+ */
+export class BladKontaSpozaListy extends BladDostepu {
+  constructor() {
+    super('Twoje konto nie ma jeszcze dostępu do aplikacji. Poproś właściciela o dodanie.');
+    this.name = 'BladKontaSpozaListy';
+  }
+}
+
 /** Za dużo zapytań w krótkim czasie — po odczekaniu `Retry-After` warto ponowić. */
 export class BladLimitu extends BladSpotify {
   constructor(poSekundach) {

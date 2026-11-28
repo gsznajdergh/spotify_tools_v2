@@ -2,7 +2,7 @@
 Narzędzie w przeglądarce dla właściciela konta Spotify: zbiera niedostępne (szare) utwory ze wszystkich playlist w jednym miejscu, podpowiada dostępne wersje tego samego utworu i wstawia wybraną wersję na miejsce niedostępnej. Nieoficjalne narzędzie, niezwiązane ze Spotify.
 
 ## Wypróbuj
-- Aplikacja: [uzupełnia: właściciel po publikacji (F08)]
+- Aplikacja: [uzupełnia: właściciel — publiczny adres z Railway, `https://<nazwa>.up.railway.app/`] (F08)
 - Konto: aplikacja nie ma własnych kont — logujesz się swoim kontem Spotify, jeśli właściciel dodał je do listy dostępu (najwyżej 5 osób). Lokalnie można ją wypróbować na danych demonstracyjnych w trybie atrapy (F00).
 - Film demo: brak
 
@@ -20,7 +20,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 | F05 | Wyszukiwanie zamienników | MVP-1 | gotowa | do sprawdzenia na prawdziwym koncie (punkt kontrolny: widać wersje, nic się nie zmienia) |
 | F06 | Zapis zamiany na playliście | MVP-1 | gotowa | Faza C 28.11.2026: PASS po trzech turach — `docs/weryfikacja/F06.md`; zamiana na prawdziwym koncie dopiero po bramce danych |
 | F07 | Odsłuch w aplikacji przed wyborem | MVP-2 | gotowa (druga wersja, wg prototypu v5) | do sprawdzenia na prawdziwym koncie Premium (F07-KA7: dźwięk, pauza, ±10 s, suwak, muzyka na innym urządzeniu); wymaga jednorazowego ponownego logowania |
-| F08 | Publikacja i dostęp dla kilku osób | MVP-2 | do zrobienia | — |
+| F08 | Publikacja i dostęp dla kilku osób | MVP-2 | gotowa (hosting: Railway) | F08-KA3 i KA4 testami; KA1, KA2, KA5, KA6 do sprawdzenia ręcznie pod publicznym adresem |
 | F09 | Polubione utwory | MVP-2 | gotowa | pierwszy krok na prawdziwym koncie (kształt odpowiedzi `GET /me/tracks` i `/me/library`) i Faza C jeszcze przed nami; wymaga jednorazowego ponownego logowania |
 
 ## Zmiany względem specyfikacji
@@ -36,11 +36,15 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 - F06: gdy ten sam niedostępny utwór stoi kilka razy na jednej playliście, jedno kliknięcie „Zapisz” wstawia wybraną wersję na wszystkie te pozycje, a licznik maleje o ich liczbę, nie o jeden (DEC-20). Ten sam utwór na innej playliście to osobna zamiana.
 - F06: nowa wersja ma w Spotify bieżącą datę dodania — starej daty nie da się zachować (A11).
 - F06: „za dużo zapytań” przy zapisie pokazuje komunikat o nieudanym zapisie i aplikacja nie ponawia go sama (A4). Jeśli odmowa przyszła przed dodaniem nowej wersji, playlista zostaje bez zmian; jeśli po — aplikacja mówi to wprost i podaje pozycje, na których stoją teraz obie wersje.
-- F01: gdy w `.env` nie ma `VITE_SPOTIFY_CLIENT_ID`, przycisk logowania prowadzi na stronę Spotify z pustym identyfikatorem i Spotify odpowiada błędem. To ustawienie, nie błąd aplikacji — karta F01 nie opisuje komunikatu dla brakującej konfiguracji.
+- F01: gdy w `.env` (lokalnie) albo w zmiennych Railway (opublikowana wersja) nie ma `VITE_SPOTIFY_CLIENT_ID`, przycisk logowania prowadzi na stronę Spotify z pustym identyfikatorem i Spotify odpowiada błędem o brakującym `client_id`. To ustawienie, nie błąd aplikacji — karta F01 nie opisuje komunikatu dla brakującej konfiguracji (propozycja w `docs/plan.md`, „Później”).
+- F08: hosting to Railway, nie Vercel, jak podawał przykład w specyfikacji (decyzja właściciela z 28.11.2026, `docs/plan.md` D44f). Railway buduje stronę poleceniem `npm run build` i podaje gotowe pliki — aplikacja nadal nie ma żadnego własnego elementu serwerowego, więc poziom ochrony zostaje P0.
+- F08: na ekranie logowania zdanie „Aplikacja nie ma własnych kont i nic nie przechowuje…” zastąpiła informacja z karty F08: „Aplikacja odczytuje Twoje playlisty w Spotify i niczego nie przechowuje. Zmienia playlistę tylko wtedy, gdy klikniesz „Zapisz”.”
 
 ## Znane ograniczenia
-- Z aplikacji korzysta najwyżej 5 osób (tryb deweloperski Spotify, DEC-14); każdą osobę dodaje ręcznie właściciel w panelu Spotify.
-- Aplikacja działa tylko wtedy, gdy konto właściciela aplikacji w Spotify ma aktywne Premium (R7).
+- Z aplikacji korzysta najwyżej 5 osób (tryb deweloperski Spotify, DEC-14); każdą osobę dodaje ręcznie właściciel w panelu Spotify. Konto spoza tej listy po zalogowaniu wraca na ekran logowania z komunikatem „Twoje konto nie ma jeszcze dostępu do aplikacji. Poproś właściciela o dodanie.”
+- Limit zapytań do Spotify jest wspólny dla wszystkich osób korzystających z aplikacji (R4). Gdy kilka osób wczytuje playlisty naraz, aplikacja może czekać dłużej — tak samo jak przy limicie dla jednej osoby (F02).
+- Hosting (Railway) widzi adresy IP osób, które otwierają stronę — tak jak każdy serwer stron. Aplikacja nie dokłada analityki ani skryptów firm trzecich.
+- Aplikacja działa tylko wtedy, gdy konto właściciela aplikacji w Spotify ma aktywne Premium (R7). Gdy Premium wygaśnie, aplikacja przestaje działać dla wszystkich pięciu osób, nie tylko dla właściciela.
 - Odsłuch wersji w aplikacji wymaga konta Spotify Premium (DEC-7).
 - W Polubionych utworach nowa wersja pojawia się na górze listy, a nie na miejscu starej (A17) — daty polubienia nie da się ustawić. Ekran „Wybierz zamiennik” mówi o tym przed zapisem.
 - Dopasowanie po tytule może pokazać inny utwór o tym samym tytule; błędną zamianę cofa się w Spotify (R5).
@@ -120,7 +124,45 @@ Odsłuch wymaga konta Premium. Bez niego przyciski ▶ są nieaktywne i nad list
 
 **Co widać po karcie F09:** na początku ekranu „Playlisty” stoi kafelek „Polubione utwory” z liczbą utworów, a jego niedostępne utwory liczą się do licznika — na danych demonstracyjnych 14 zamiast 12. Polubione otwierają się i porządkują jak playlista: lista od najnowszego polubienia, „Zamień” przy niedostępnych, te same wiersze na liście „Utwory niedostępne” z playlistą „Polubione utwory”. Przed zapisem ekran „Wybierz zamiennik” informuje, że nowa wersja pojawi się na górze listy. Zapis idzie w dwóch krokach: najpierw dodanie wybranej wersji, dopiero po potwierdzeniu usunięcie niedostępnej — nigdy odwrotnie, żeby utwór nie zniknął bez zamiennika. Gdy pierwszy krok się nie uda, w Polubionych nic się nie zmienia. Gdy uda się pierwszy, a nie drugi, aplikacja mówi to wprost i daje przycisk „Usuń starą wersję”, który dokańcza samo usunięcie; licznik maleje dopiero wtedy. Gdy wybrana wersja była już w Polubionych, aplikacja tylko usuwa niedostępną i mówi o tym.
 
-**Co jeszcze nie działa:** publikacja dla kilku osób (F08).
+**Co widać po karcie F08:** na ekranie logowania, pod przyciskiem, stoi informacja „Aplikacja odczytuje Twoje playlisty w Spotify i niczego nie przechowuje. Zmienia playlistę tylko wtedy, gdy klikniesz „Zapisz”.” Gdy zaloguje się konto, którego nie ma na liście dostępu w panelu Spotify, aplikacja nie pokazuje błędu technicznego: wraca na ekran logowania z komunikatem „Twoje konto nie ma jeszcze dostępu do aplikacji. Poproś właściciela o dodanie.” i nie zostawia w przeglądarce tokenu.
+
+## Jak opublikować (Railway)
+
+Aplikacja to strona statyczna. Railway pobiera kod z GitHub, uruchamia `npm run build` i podaje gotowe pliki z folderu `dist`. Railway sam rozpoznaje projekt Vite, więc w repozytorium nie ma osobnego pliku z konfiguracją Railway.
+
+**Najważniejsze:** zmienne `VITE_…` Vite wpisuje do kodu strony **w chwili budowania**. Plik `.env` nie trafia do GitHub, więc Railway go nie widzi — wartości trzeba wpisać w Railway. Bez nich Spotify dostaje pusty `client_id` i logowanie kończy się błędem.
+
+**1. Publiczny adres.** W Railway otwórz usługę → **Settings** → **Networking**. Jeśli nie ma adresu, kliknij **Generate Domain**. Dostaniesz adres w postaci `https://<nazwa>.up.railway.app`.
+
+**2. Zmienne.** W tej samej usłudze otwórz zakładkę **Variables** → **New Variable** i dodaj trzy:
+
+```
+VITE_SPOTIFY_CLIENT_ID=<Client ID z panelu Spotify for Developers>
+VITE_SPOTIFY_REDIRECT_URI=https://<nazwa>.up.railway.app/
+VITE_TRYB_ATRAPY=nie
+```
+
+Adres powrotu kończy się ukośnikiem `/` i musi być taki sam jak w panelu Spotify co do znaku. Client ID nie jest sekretem (i tak trafia do kodu strony), ale nie wpisuj go do repozytorium. Sekretu aplikacji (Client Secret) **nie wpisuj nigdzie** — aplikacja go nie potrzebuje.
+
+**3. Nowe budowanie.** Po zapisaniu zmiennych Railway sam zbuduje stronę od nowa. Jeśli tego nie zrobi: zakładka **Deployments** → menu (⋮) przy ostatnim wdrożeniu → **Redeploy**. Samo „Restart” nie wystarczy, bo zmienne wchodzą do strony tylko przy budowaniu.
+
+**4. Adres powrotu w Spotify.** Panel Spotify for Developers → Twoja aplikacja → **Settings** → **Edit** → **Redirect URIs**: dopisz `https://<nazwa>.up.railway.app/` obok `http://127.0.0.1:5173/` i kliknij **Save**. Oba adresy zostają — lokalny do pracy na komputerze, publiczny dla opublikowanej wersji.
+
+**5. Lista dostępu.** Panel Spotify → aplikacja → **Settings** → **Users Management**: dodaj konto każdej osoby (imię i adres e-mail konta Spotify), najwyżej 5 razem z Tobą. Adresy e-mail zostają w panelu — nie wpisuj ich do repozytorium.
+
+**Co sprawdzić, gdy logowanie z publicznego adresu nie działa:**
+- Spotify pisze o brakującym albo błędnym `client_id` (np. „Missing required parameter: client_id”, „INVALID_CLIENT”) → zmienna `VITE_SPOTIFY_CLIENT_ID` w Railway jest pusta, ma literówkę albo strona nie została zbudowana od nowa po jej dodaniu (krok 3).
+- Spotify pisze „INVALID_CLIENT: Invalid redirect URI” → adres w `VITE_SPOTIFY_REDIRECT_URI` różni się od wpisanego w panelu Spotify (często brakujący `/` na końcu albo `http` zamiast `https`). Popraw jeden z nich i zbuduj stronę od nowa.
+- Po zalogowaniu wracasz na ekran logowania z komunikatem „Twoje konto nie ma jeszcze dostępu do aplikacji…” → tego konta nie ma na liście w panelu Spotify (krok 5).
+- Strona pokazuje fikcyjne konta „Użytkownik A / Użytkownik B” → `VITE_TRYB_ATRAPY` w Railway ma wartość `tak`; zmień na `nie` i zbuduj od nowa.
+
+**Jak sprawdzić publikację ręcznie (F08-KA1, KA2, KA5, KA6):**
+1. Otwórz publiczny adres i zaloguj się swoim kontem — powinieneś trafić na ekran „Playlisty” ze swoimi playlistami.
+2. Poproś osobę z listy dostępu, żeby zalogowała się na swoim komputerze — powinna widzieć tylko swoje playlisty i swoją nazwę konta.
+3. Na publicznym adresie naciśnij Ctrl+U (źródło strony), otwórz plik `.js` podlinkowany w źródle i wyszukaj (Ctrl+F) słowa `secret` i `token`. Nie powinno być żadnej wartości sekretu ani tokenu — dopuszczalne są tylko nazwy w kodzie, np. `access_token`.
+4. Gdy dodasz w panelu Spotify 4 znajome osoby, każda loguje się bez komunikatu o braku dostępu. Szóstego konta panel nie pozwoli dodać — ono po zalogowaniu dostaje komunikat o braku dostępu.
+
+Przed udostępnieniem aplikacji innym osobom: bramka prawdziwych danych odhaczona z datą (specyfikacja, sekcja 7) i `npm test` przechodzi (w tym N6).
 
 ## Dokumentacja
 - Brief, prototyp i testy prototypu: docs/brief.md, prototyp/prototyp_v4.html, docs/wnioski-z-testow.md

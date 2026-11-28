@@ -26,6 +26,8 @@ import {
   ustawToken,
   zapomnijToken,
   ustawOdnawianie,
+  BladDostepu,
+  BladKontaSpozaListy,
   BladPolaczenia,
   BladSesji,
 } from './zapytania.js';
@@ -436,7 +438,15 @@ export async function odnowToken() {
  * nawet gdyby Spotify je przysłało.
  */
 export async function pobierzKonto() {
-  const dane = await zapytaj('/me');
+  let dane;
+  try {
+    dane = await zapytaj('/me');
+  } catch (powod) {
+    // 403 na `GET /me` = konto spoza listy dostępu w panelu Spotify (F08-KA3,
+    // D45f). Odmowa uprawnień tu nie występuje: `/me` nie wymaga żadnego.
+    if (powod instanceof BladDostepu) throw new BladKontaSpozaListy();
+    throw powod;
+  }
   konto = {
     id: dane.id,
     nazwa: dane.display_name || dane.id,
