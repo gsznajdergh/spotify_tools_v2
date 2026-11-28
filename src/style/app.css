@@ -1075,6 +1075,81 @@ a.sciezka__poziom:focus-visible {
 
 .lista-wersji--szkielet { gap: var(--space-2); }
 
+/* --- „Wyszukaj inny utwór samodzielnie” na E4 (karta F10, prototyp v5) ---
+ * Wyszukiwarka z design.md sekcja 6: pigułka surface-mid 48 px, lupa 20 px
+ * po lewej, hover #2a2a2a z obramowaniem, fokus — białe obramowanie 2 px. */
+
+.szukaj-recznie { margin: var(--space-8) 0 var(--space-6); }
+
+.szukaj-recznie__tytul {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0 0 var(--space-2);
+}
+
+.szukaj-recznie__opis {
+  color: var(--color-text-subdued);
+  margin: 0 0 var(--space-4);
+}
+
+.wyszukiwarka {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: 1fr 1fr;
+  margin: 0 0 var(--space-4);
+  max-width: 720px;
+}
+
+.wyszukiwarka__pole {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-meta);
+  font-weight: 700;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.wyszukiwarka__ramka { position: relative; }
+
+.wyszukiwarka__lupa {
+  color: var(--color-text-subdued);
+  height: 20px;
+  left: 16px;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+}
+
+.wyszukiwarka__wejscie {
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--color-surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--text-body);
+  height: 48px;
+  padding: 0 var(--space-4) 0 48px;
+  transition: background-color var(--ease-fast), border-color var(--ease-fast);
+  width: 100%;
+}
+
+.wyszukiwarka__wejscie::placeholder { color: var(--color-text-subdued); }
+.wyszukiwarka__wejscie:hover { background: #2a2a2a; border-color: var(--color-border); }
+.wyszukiwarka__wejscie:focus {
+  border-color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-text);
+  outline: none;
+}
+.wyszukiwarka__wejscie:focus + .wyszukiwarka__lupa,
+.wyszukiwarka__wejscie:not(:placeholder-shown) + .wyszukiwarka__lupa { color: var(--color-text); }
+.wyszukiwarka__wejscie:disabled { cursor: not-allowed; opacity: .4; }
+
+.szukaj-recznie__wyniki .komunikat { margin-bottom: var(--space-4); }
+
 /* Na wąskim ekranie kolumny schodzą pod siebie — nic się nie ucina. */
 @media (max-width: 720px) {
   .wiersz { grid-template-columns: 44px 32px minmax(0, 1fr) minmax(88px, auto); }
@@ -1086,6 +1161,7 @@ a.sciezka__poziom:focus-visible {
   .wiersz-nd--naglowek { display: none; }
   .wersja { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: var(--space-3); padding: var(--space-2); }
   .wersja__album { display: none; }
+  .wyszukiwarka { grid-template-columns: 1fr; }
   .wersja__stan { grid-column: 2 / -1; }
   .odtwarzacz {
     grid-template-columns: minmax(0, 1fr) auto;

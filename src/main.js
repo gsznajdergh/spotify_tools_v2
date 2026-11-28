@@ -88,7 +88,7 @@ import {
   zacznijPrzewijanie,
   zatrzymajOdsluch,
 } from './spotify/odtwarzacz.js';
-import { szukajZamiennikow } from './spotify/szukanie.js';
+import { czyGotoweDoSzukania, szukajDowolnych, szukajZamiennikow } from './spotify/szukanie.js';
 import {
   BladNiedokonczonejZamiany,
   BladZablokowanegoZapisu,
@@ -106,6 +106,7 @@ import {
   ETYKIETA_USUN_NIEDOSTEPNY,
   KOMUNIKAT_NIEUSUNIETY_UTWOR,
   KOMUNIKAT_BLEDU_SZUKANIA,
+  KOMUNIKAT_BLEDU_SZUKANIA_UTWOROW,
   KOMUNIKAT_BLEDU_ZAPISU,
   KOMUNIKAT_PLAYLISTA_ZMIENIONA,
   formatCzasu,
@@ -240,7 +241,26 @@ const stanE4 = {
    * tylko jego, bez dodawania wersji po raz drugi (karta F09, F09-KA4).
    */
   doUsuniecia: null,
+  /** Sekcja „Wyszukaj inny utwór samodzielnie” (karta F10). */
+  reczne: nowySzukanieReczne(),
 };
+
+/**
+ * Pusty stan wyszukiwania ręcznego na E4 (karta F10, prototyp v5).
+ *
+ * `numer` rośnie z każdym wyszukiwaniem — wynik, który przyjdzie po nowszym
+ * zapytaniu, odrzucamy. `zapytanie` to ostatnio wysłane „wykonawca + tytuł”:
+ * to samo zapytanie drugi raz nie idzie do Spotify (R4).
+ */
+function nowySzukanieReczne() {
+  return {
+    wykonawca: '', tytul: '', stan: 'bezczynne', wyniki: [], przyblizone: false, blad: null,
+    numer: 0, zapytanie: '', zegar: null,
+  };
+}
+
+/** Opóźnienie od ostatniego znaku do wyszukiwania (prototyp v5: 500 ms). */
+export const OPOZNIENIE_SZUKANIA_MS = 500;
 
 /**
  * Komunikat o udanej zamianie dla ekranu, na który wracamy (karta F06 punkt 4).
@@ -269,6 +289,8 @@ export function zapomnijStanE4() {
   stanE4.zapisywanie = false;
   stanE4.bladZapisu = null;
   stanE4.doUsuniecia = null;
+  clearTimeout(stanE4.reczne?.zegar);
+  stanE4.reczne = nowySzukanieReczne();
 }
 
 /**
@@ -377,7 +399,7 @@ function rysujEkranOdsluchu(element) {
 
 /** Długość utworu do paska, zanim odtwarzacz poda własną: z E4 albo z E2. */
 function dlugoscUtworu(adres) {
-  const wersja = stanE4.wersje.find((w) => w.adres === adres);
+  const wersja = wszystkieDoWyboru().find((w) => w.adres === adres);
   if (wersja) return wersja.czasMs ?? 0;
   const trasa = biezacaTrasa();
   if (!trasa.startsWith('#playlista')) return 0;
@@ -615,7 +637,138 @@ function rysujE4(element, { playlista, numer, skad }) {
     konto: kontoWSesji(),
     odsluch: stanOdsluchu(),
     uprawnieniaOdsluchu: czyMaUprawnieniaOdsluchu(),
+    szukanieReczne: stanE4.reczne,
   });
+}
+
+/** Wersje i wyniki wyszukiwania ręcznego razem — z obu da się wybrać i odsłuchać. */
+function wszystkieDoWyboru() {
+  return [...stanE4.wersje, ...(stanE4.reczne?.wyniki ?? [])];
+}
+
+/**
+ * Odrysowuje E4, oddając fokus polu wyszukiwarki, w którym użytkownik pisał
+ * — pełne odrysowanie podmienia HTML i inaczej kursor by uciekł (prototyp v5).
+ */
+function rysujE4ZFokusem(element) {
+  const aktywny = typeof document !== 'undefined' ? document.activeElement : null;
+  const id = aktywny?.dataset?.pole?.startsWith('szukaj-') ? aktywny.id : null;
+  let poczatek = null;
+  let koniec = null;
+  try {
+    if (id) { poczatek = aktywny.selectionStart; koniec = aktywny.selectionEnd; }
+  } catch { /* pole typu search bez zaznaczenia */ }
+  rysujE4(element, ekranZTrasy(biezacaTrasa()));
+  if (!id) return;
+  const pole = element.querySelector?.(`#${id}`);
+  if (!pole || pole.disabled) return;
+  pole.focus?.({ preventScroll: true });
+  try { if (poczatek !== null) pole.setSelectionRange(poczatek, koniec); } catch { /* jw. */ }
+}
+
+/**
+ * Po nowych wynikach: wybór i odsłuch utworu, którego już nie ma na ekranie,
+ * znikają (prototyp v5: `fixSel`) — „Zapisz” nie może zapisać czegoś, czego
+ * użytkownik nie widzi.
+ */
+async function poprawWyborPoWynikach() {
+  const klucze = new Set(wszystkieDoWyboru().map((w) => kluczWersji(w)));
+  if (stanE4.wybrana && !klucze.has(stanE4.wybrana)) stanE4.wybrana = null;
+  const gra = stanOdsluchu();
+  if (gra.adresUtworu && !klucze.has(gra.adresUtworu)) await zatrzymajOdsluch();
+}
+
+/**
+ * Użytkownik pisze w polu „Wykonawca” albo „Tytuł” (karta F10).
+ *
+ * Zapisujemy tekst bez odrysowania ekranu. Gdy w obu polach jest mniej niż
+ * 2 znaki — czyścimy wyniki; w przeciwnym razie szukanie rusza samo po
+ * `OPOZNIENIE_SZUKANIA_MS` od ostatniego znaku.
+ */
+export async function wpiszWSzukanie(element, pole, wartosc) {
+  const reczne = stanE4.reczne;
+  if (stanE4.zapisywanie) return;
+  if (pole === 'szukaj-wykonawca') reczne.wykonawca = String(wartosc ?? '');
+  else if (pole === 'szukaj-tytul') reczne.tytul = String(wartosc ?? '');
+  else return;
+
+  clearTimeout(reczne.zegar);
+  reczne.zegar = null;
+
+  if (!czyGotoweDoSzukania(reczne)) {
+    reczne.numer += 1;
+    reczne.zapytanie = '';
+    const bylyWyniki = reczne.stan !== 'bezczynne';
+    reczne.stan = 'bezczynne';
+    reczne.wyniki = [];
+    reczne.przyblizone = false;
+    reczne.blad = null;
+    if (bylyWyniki) {
+      await poprawWyborPoWynikach();
+      rysujE4ZFokusem(element);
+    }
+    return;
+  }
+
+  reczne.zegar = setTimeout(() => { szukajRecznie(element); }, OPOZNIENIE_SZUKANIA_MS);
+}
+
+/**
+ * Wyszukiwanie dowolnego utworu (karta F10). Wołane po opóźnieniu, Enterem
+ * albo „Spróbuj ponownie” (`wymus`). Nic nie zapisuje.
+ */
+export async function szukajRecznie(element, { wymus = false } = {}) {
+  const reczne = stanE4.reczne;
+  clearTimeout(reczne.zegar);
+  reczne.zegar = null;
+  if (stanE4.zapisywanie || !stanE4.utwor || !czyGotoweDoSzukania(reczne)) return;
+
+  const wykonawca = reczne.wykonawca.trim();
+  const tytul = reczne.tytul.trim();
+  const zapytanie = `${wykonawca}\n${tytul}`;
+  if (!wymus && zapytanie === reczne.zapytanie && reczne.stan !== 'blad') return;
+
+  const klucz = stanE4.klucz;
+  reczne.zapytanie = zapytanie;
+  reczne.numer += 1;
+  const numer = reczne.numer;
+  reczne.stan = 'szuka';
+  reczne.blad = null;
+  rysujE4ZFokusem(element);
+
+  try {
+    const { wyniki, przyblizone } = await szukajDowolnych({
+      wykonawca,
+      tytul,
+      pomin: stanE4.utwor,
+      // Wersje z listy wyżej już widać — nie powtarzamy ich w wynikach.
+      bezTych: stanE4.wersje,
+      konto: kontoWSesji(),
+    });
+    // Użytkownik zdążył wyjść z E4 albo wpisać coś nowego — ten wynik jest stary.
+    if (stanE4.klucz !== klucz || reczne !== stanE4.reczne || numer !== reczne.numer) return;
+    reczne.wyniki = wyniki;
+    reczne.przyblizone = przyblizone;
+    reczne.stan = 'gotowe';
+  } catch (powod) {
+    if (stanE4.klucz !== klucz || reczne !== stanE4.reczne || numer !== reczne.numer) return;
+    if (powod instanceof BladSesji) {
+      pokazSesjaWygasla(element);
+      return;
+    }
+    reczne.wyniki = [];
+    reczne.stan = 'blad';
+    reczne.blad = { komunikat: komunikatSzukaniaUtworow(powod) };
+  }
+
+  await poprawWyborPoWynikach();
+  rysujE4ZFokusem(element);
+}
+
+/** Komunikat błędu wyszukiwania ręcznego — jak przy wersjach, z własnym tekstem domyślnym. */
+function komunikatSzukaniaUtworow(powod) {
+  const tekst = komunikatSzukania(powod);
+  return tekst === KOMUNIKAT_BLEDU_SZUKANIA ? KOMUNIKAT_BLEDU_SZUKANIA_UTWOROW : tekst;
 }
 
 /**
@@ -902,7 +1055,8 @@ export async function zapiszWybranaWersje(element, trasa) {
   // Bez wyboru nie ma czego zapisywać — „Zapisz” jest wtedy nieaktywny (A1).
   if (!stanE4.wybrana || !stanE4.utwor) return;
 
-  const nowyUtwor = stanE4.wersje.find((w) => kluczWersji(w) === stanE4.wybrana) ?? null;
+  // Wybrany może być i wersją, i wynikiem wyszukiwania ręcznego (karta F10).
+  const nowyUtwor = wszystkieDoWyboru().find((w) => kluczWersji(w) === stanE4.wybrana) ?? null;
 
   // Polubione to druga droga zapisu: inne punkty API i inna kolejność, bo
   // niedostępny utwór wolno usunąć dopiero po potwierdzeniu dodania wersji
@@ -1253,6 +1407,12 @@ export async function kliknieto(element, cel) {
     return;
   }
 
+  // „Spróbuj ponownie” przy nieudanym wyszukiwaniu ręcznym (karta F10).
+  if (akcja === 'szukaj-recznie-ponow') {
+    await szukajRecznie(element, { wymus: true });
+    return;
+  }
+
   if (akcja === 'zapisz-zamiane') {
     await zapiszWybranaWersje(element, window.location.hash || '');
     return;
@@ -1315,8 +1475,22 @@ export async function start() {
 
   // Suwak: przeciąganie tylko przesuwa podgląd czasu, przewinięcie po puszczeniu.
   element.addEventListener('input', (zdarzenie) => {
+    // Pola „Wykonawca” i „Tytuł” na E4 (karta F10).
+    const pole = zdarzenie.target?.dataset?.pole;
+    if (pole === 'szukaj-wykonawca' || pole === 'szukaj-tytul') {
+      wpiszWSzukanie(element, pole, zdarzenie.target.value);
+      return;
+    }
     if (zdarzenie.target?.dataset?.akcja !== 'przewin-suwakiem') return;
     odswiezPasek(element, zacznijPrzewijanie(Number(zdarzenie.target.value) * 1000));
+  });
+
+  // Enter w polu wyszukiwarki szuka od razu, bez czekania (prototyp v5).
+  element.addEventListener('keydown', (zdarzenie) => {
+    const pole = zdarzenie.target?.dataset?.pole;
+    if (zdarzenie.key !== 'Enter' || (pole !== 'szukaj-wykonawca' && pole !== 'szukaj-tytul')) return;
+    zdarzenie.preventDefault();
+    szukajRecznie(element);
   });
 
   element.addEventListener('click', (zdarzenie) => {

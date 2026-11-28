@@ -28,6 +28,13 @@
  * nie pojawia się wcale (N5) — tak samo jak „Zamień” na E2.
  *
  * Sam zapis robi `src/spotify/zamiana.js`; widok tylko pokazuje jego stan.
+ *
+ * Karta F10 (prośba właściciela z 28.11.2026, wzór: prototyp_v5.html)
+ * dokłada pod listą wersji sekcję „Wyszukaj inny utwór samodzielnie”: pola
+ * „Wykonawca” i „Tytuł” w stylu wyszukiwarki z design.md sekcja 6 i do 5
+ * wyników w wierszach takich samych jak wersje — z ▶, wyborem całym
+ * wierszem i „Zapisz”. Wybór jest jeden dla obu list (wspólna nazwa pól
+ * radio), więc „Zapisz” zapisuje to, co zaznaczone, skądkolwiek pochodzi.
  * Bez kliknięcia „Zapisz” nie dzieje się nic (N1).
  *
  * Karta F07 dokłada odsłuch jak w prototypie v5: ▶ na początku każdego
@@ -145,6 +152,20 @@ export const ETYKIETA_ODTWARZANIE = 'Odtwarzanie…';
 export const ETYKIETA_WSTRZYMANO = 'Wstrzymano';
 export const ETYKIETA_WYBRANO = '✓ Wybrano';
 
+/** Sekcja „Wyszukaj inny utwór samodzielnie” (karta F10, prototyp v5). */
+export const NAGLOWEK_SZUKANIA_RECZNEGO = 'Wyszukaj inny utwór samodzielnie';
+export const OPIS_SZUKANIA_RECZNEGO = 'Nie ma tu właściwej wersji? Wpisz wykonawcę, tytuł albo oba — '
+  + 'pokażemy do 5 najnowszych dostępnych utworów.';
+export const KOMUNIKAT_SZUKAM_UTWOROW = 'Szukamy utworów…';
+export const KOMUNIKAT_BRAK_UTWOROW = 'Nie znaleźliśmy dostępnych utworów dla tych danych. Spróbuj wpisać inaczej.';
+export const KOMUNIKAT_BLEDU_SZUKANIA_UTWOROW = 'Nie udało się wyszukać utworów. Spróbuj ponownie.';
+export const KOMUNIKAT_PRZYBLIZONE = 'Brak dokładnych dopasowań — pokazujemy najbliższe wyniki wyszukiwania.';
+
+/** Stan sekcji wyszukiwania, gdy nikt jeszcze nic nie wpisał. */
+export const PUSTE_SZUKANIE_RECZNE = {
+  wykonawca: '', tytul: '', stan: 'bezczynne', wyniki: [], przyblizone: false, blad: null,
+};
+
 /** Identyfikator informacji o odsłuchu — wiążemy ją z nieaktywnymi ▶. */
 const ID_INFORMACJI_ODSLUCHU = 'informacja-odsluch';
 
@@ -214,6 +235,7 @@ export function widokE4({
   konto = null,
   odsluch = null,
   uprawnieniaOdsluchu = true,
+  szukanieReczne = null,
 } = {}) {
   const powrot = adresPowrotu({ playlista, skad });
 
@@ -252,6 +274,7 @@ export function widokE4({
     premium: konto?.premium === true,
     uprawnieniaOdsluchu,
     odsluch: odsluch ?? PUSTY_ODSLUCH,
+    reczne: szukanieReczne ?? PUSTE_SZUKANIE_RECZNE,
     // Polubione rozpoznajemy po rodzaju z modelu danych (specyfikacja sekcja 6),
     // nie po identyfikatorze — widok nie musi znać stałej z `biblioteka.js`.
     polubione: playlista?.rodzaj === 'polubione',
@@ -302,8 +325,17 @@ function ekran({ konto, playlista, skad, tresc: trescEkranu }) {
 function tresc({
   wersje, tryb, szukanie, blad, wybrana, powrot, zapisywanie = false, bladZapisu = null,
   premium = false, uprawnieniaOdsluchu = true, odsluch = PUSTY_ODSLUCH,
-  polubione = false,
+  polubione = false, reczne = PUSTE_SZUKANIE_RECZNE,
 }) {
+  // Wyniki wyszukiwania ręcznego (karta F10) działają jak wersje: ▶, wybór
+  // i „Zapisz”. Sekcja stoi pod listą wersji w każdym stanie E4, tak jak
+  // w prototypie v5 — także wtedy, gdy wersji nie ma albo ich szukanie się
+  // nie udało, bo wtedy jest najbardziej potrzebna.
+  const wyniki = reczne?.wyniki ?? [];
+  const sekcjaReczna = sekcjaSzukaniaRecznego(reczne, wybrana, {
+    odsluchMozliwy: premium && uprawnieniaOdsluchu, odsluch, zapisywanie,
+  });
+
   if (szukanie) {
     return `
       ${komunikat('informacja', KOMUNIKAT_SZUKAM, 'status')}
@@ -311,24 +343,24 @@ function tresc({
         <span class="skeleton skeleton--linia"></span>
         <span class="skeleton skeleton--linia"></span>
         <span class="skeleton skeleton--linia"></span>
-      </div>`;
+      </div>
+      ${sekcjaReczna}`;
   }
 
-  if (blad) {
+  if ((blad || wersje.length === 0) && wyniki.length === 0) {
     // „Spróbuj ponownie” ponawia samo wyszukiwanie; nic nie zostało zapisane.
+    // F05-KA5: komunikat, brak „Zapisz”, „Wróć” na ekran źródłowy — dopóki
+    // wyszukiwanie ręczne nie da czego wybrać.
+    const naGorze = blad
+      ? komunikat('blad', blad.komunikat ?? KOMUNIKAT_BLEDU_SZUKANIA, 'alert', true)
+      : komunikat('informacja', KOMUNIKAT_BRAK_WERSJI, 'status');
     return `
-      ${komunikat('blad', blad.komunikat ?? KOMUNIKAT_BLEDU_SZUKANIA, 'alert', true)}
+      ${naGorze}
+      ${sekcjaReczna}
       ${przyciski({ powrot, etykietaPowrotu: 'Wróć', zapisMozliwy: false, pokazZapisz: false })}`;
   }
 
-  if (wersje.length === 0) {
-    // F05-KA5: komunikat, brak „Zapisz”, „Wróć” na ekran źródłowy.
-    return `
-      ${komunikat('informacja', KOMUNIKAT_BRAK_WERSJI, 'status')}
-      ${przyciski({ powrot, etykietaPowrotu: 'Wróć', zapisMozliwy: false, pokazZapisz: false })}`;
-  }
-
-  const ostrzezenie = tryb === TRYB_DOPASOWANIA.INNY_WYKONAWCA
+  const ostrzezenie = wersje.length > 0 && tryb === TRYB_DOPASOWANIA.INNY_WYKONAWCA
     ? komunikat('ostrzezenie', KOMUNIKAT_INNI_WYKONAWCY, 'status')
     : '';
 
@@ -338,7 +370,7 @@ function tresc({
   // Reszta E4 — wybór, „Zapisz”, album i rok — działa normalnie (A13, A14).
   const odsluchMozliwy = premium && uprawnieniaOdsluchu;
 
-  const wybranaIstnieje = wersje.some((w) => kluczWersji(w) === wybrana);
+  const wybranaIstnieje = [...wersje, ...wyniki].some((w) => kluczWersji(w) === wybrana);
 
   // Komunikat nieudanego zapisu stoi NAD przyciskami i POD listą wersji
   // (design.md, sekcja 13 „Błąd zapisu”). Zaznaczenie zostaje: po błędzie
@@ -371,11 +403,19 @@ function tresc({
     ? komunikat('informacja', INFORMACJA_POLUBIONE, 'status')
     : '';
 
+  // Wersji może nie być (albo ich szukanie się nie udało), a wyniki ręczne są:
+  // wtedy na górze zostaje komunikat, a wybór i „Zapisz” działają na wynikach.
+  let wersjeNaGorze;
+  if (blad) wersjeNaGorze = komunikat('blad', blad.komunikat ?? KOMUNIKAT_BLEDU_SZUKANIA, 'alert', true);
+  else if (wersje.length === 0) wersjeNaGorze = komunikat('informacja', KOMUNIKAT_BRAK_WERSJI, 'status');
+  else wersjeNaGorze = listaWersji(wersje, wybrana, { odsluchMozliwy, odsluch, zapisywanie });
+
   return `
       ${ostrzezenie}
       ${informacjaOdsluchu({ premium, uprawnieniaOdsluchu })}
       ${informacjaPolubionych}
-      ${listaWersji(wersje, wybrana, { odsluchMozliwy, odsluch, zapisywanie })}
+      ${wersjeNaGorze}
+      ${sekcjaReczna}
       ${komunikatZapisu}
       ${przyciski({
         powrot,
@@ -384,7 +424,7 @@ function tresc({
         pokazZapisz: true,
         zapisywanie,
       })}
-      ${pasekOdtwarzacza(wersje, odsluch)}`;
+      ${pasekOdtwarzacza([...wersje, ...wyniki], odsluch)}`;
 }
 
 /**
@@ -412,15 +452,73 @@ export function kluczWersji(wersja) {
   return wersja?.adres ?? wersja?.id ?? null;
 }
 
-function listaWersji(wersje, wybrana, { odsluchMozliwy = false, odsluch = PUSTY_ODSLUCH, zapisywanie = false } = {}) {
+function listaWersji(wersje, wybrana, {
+  odsluchMozliwy = false, odsluch = PUSTY_ODSLUCH, zapisywanie = false,
+  legenda = `Dostępne wersje (${wersje.length})`, ukrytaLegenda = false, prefiks = 'wersja',
+} = {}) {
   const wiersze = wersje
-    .map((wersja, nr) => wierszWersji(wersja, nr, wybrana, { odsluchMozliwy, odsluch, zapisywanie }))
+    .map((wersja, nr) => wierszWersji(wersja, nr, wybrana, { odsluchMozliwy, odsluch, zapisywanie, prefiks }))
     .join('\n');
+  const klasaLegendy = ukrytaLegenda ? 'lista-wersji__legenda wizualnie-ukryte' : 'lista-wersji__legenda';
   return `
       <fieldset class="lista-wersji">
-        <legend class="lista-wersji__legenda">Dostępne wersje (${wersje.length})</legend>
+        <legend class="${klasaLegendy}">${tekst(legenda)}</legend>
         ${wiersze}
       </fieldset>`;
+}
+
+/** Lupa z prototypu v5 — w polu wyszukiwarki, po lewej. */
+const LUPA = '<svg class="wyszukiwarka__lupa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+  + '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
+
+/**
+ * Sekcja „Wyszukaj inny utwór samodzielnie” (karta F10, prototyp v5).
+ *
+ * Dwa pola — „Wykonawca” i „Tytuł”; wystarczy jedno, od 2 znaków. Szukanie
+ * rusza samo pół sekundy po ostatnim znaku albo od razu po Enterze — robi
+ * to `main.js`, widok tylko pokazuje stan. Wyniki są w `aria-live`, żeby
+ * czytnik ekranu powiedział, że się pojawiły. Pola mają stałe
+ * identyfikatory: po odrysowaniu `main.js` oddaje fokus temu, w którym
+ * użytkownik pisał.
+ */
+function sekcjaSzukaniaRecznego(reczne, wybrana, { odsluchMozliwy, odsluch, zapisywanie }) {
+  const stan = reczne ?? PUSTE_SZUKANIE_RECZNE;
+  const pole = (id, klucz, etykieta, podpowiedz) => `
+          <label class="wyszukiwarka__pole" for="${id}">${etykieta}
+            <span class="wyszukiwarka__ramka">
+              <input id="${id}" class="wyszukiwarka__wejscie" type="search" autocomplete="off" spellcheck="false"
+                     placeholder="${podpowiedz}" data-pole="${id}" value="${tekst(stan[klucz] ?? '')}"${zapisywanie ? ' disabled' : ''} />
+              ${LUPA}
+            </span>
+          </label>`;
+
+  let wyniki = '';
+  if (stan.stan === 'szuka') {
+    wyniki = `<p class="tekst-pomocniczy" role="status">${KOMUNIKAT_SZUKAM_UTWOROW}</p>`;
+  } else if (stan.stan === 'blad') {
+    wyniki = komunikat('blad', stan.blad?.komunikat ?? KOMUNIKAT_BLEDU_SZUKANIA_UTWOROW, 'alert', 'szukaj-recznie-ponow');
+  } else if (stan.stan === 'gotowe' && (stan.wyniki ?? []).length === 0) {
+    wyniki = `<p class="tekst-pomocniczy" role="status">${KOMUNIKAT_BRAK_UTWOROW}</p>`;
+  } else if (stan.stan === 'gotowe') {
+    wyniki = `
+        ${stan.przyblizone ? komunikat('informacja', KOMUNIKAT_PRZYBLIZONE, 'status') : ''}
+        ${listaWersji(stan.wyniki, wybrana, {
+    odsluchMozliwy, odsluch, zapisywanie,
+    legenda: `Wyniki wyszukiwania (${stan.wyniki.length})`, ukrytaLegenda: true, prefiks: 'wynik',
+  })}`;
+  }
+
+  return `
+      <section class="szukaj-recznie" aria-labelledby="szukaj-recznie-tytul">
+        <h2 class="szukaj-recznie__tytul" id="szukaj-recznie-tytul">${NAGLOWEK_SZUKANIA_RECZNEGO}</h2>
+        <p class="szukaj-recznie__opis">${OPIS_SZUKANIA_RECZNEGO}</p>
+        <div class="wyszukiwarka" role="search">
+          ${pole('szukaj-wykonawca', 'wykonawca', 'Wykonawca', 'np. Dawid Podsiadło')}
+          ${pole('szukaj-tytul', 'tytul', 'Tytuł', 'np. Małomiasteczkowy')}
+        </div>
+        <div class="szukaj-recznie__wyniki" aria-live="polite">${wyniki}</div>
+      </section>`;
 }
 
 /**
@@ -435,9 +533,11 @@ function listaWersji(wersje, wybrana, { odsluchMozliwy = false, odsluch = PUSTY_
  * zawiera zagnieżdżonych `<div>` — testy F05 czytają wiersz do pierwszego
  * `</div>`.
  */
-function wierszWersji(wersja, nr, wybrana, { odsluchMozliwy = false, odsluch = PUSTY_ODSLUCH, zapisywanie = false } = {}) {
+function wierszWersji(wersja, nr, wybrana, {
+  odsluchMozliwy = false, odsluch = PUSTY_ODSLUCH, zapisywanie = false, prefiks = 'wersja',
+} = {}) {
   const klucz = kluczWersji(wersja);
-  const id = `wersja-${nr + 1}`;
+  const id = `${prefiks}-${nr + 1}`;
   const tytul = tekst(wersja.tytul ?? '');
   const wykonawca = tekst((wersja.wykonawcy ?? []).join(', '));
   const album = tekst(wersja.album ?? '');

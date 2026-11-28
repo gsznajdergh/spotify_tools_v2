@@ -151,11 +151,13 @@ async function strona({ q, konto, offset, odczekaj }) {
  * Jedno zapytanie z przeglądaniem stron, aż zbierzemy `MAKS_WERSJI` wersji
  * albo skończą się strony, albo dobijemy do `MAKS_STRON` (D5).
  *
+ * @param {boolean} wszystkieStrony — przeglądać wszystkie `MAKS_STRON`, nawet
+ *   gdy mamy już 5 (wyszukiwanie dowolnego utworu, karta F10)
  * @param {Function} pasuje — sprawdza jeden wynik; zwraca `true`, gdy wersja
  *   wchodzi na listę. Filtrujemy TUTAJ, a nie po zebraniu wszystkich stron,
  *   żeby licznik „mam już 5” liczył wersje, które naprawdę pokażemy.
  */
-async function zbierz({ q, konto, pasuje, odczekaj }) {
+async function zbierz({ q, konto, pasuje, odczekaj, wszystkieStrony = false }) {
   const zebrane = [];
   const znane = new Set();
 
@@ -173,7 +175,9 @@ async function zbierz({ q, konto, pasuje, odczekaj }) {
       zebrane.push({ ...wersja, adresWSpotify: adresWSpotify(surowy) });
     }
 
-    if (zebrane.length >= MAKS_WERSJI) break;
+    // Wyszukiwanie dowolnego utworu sortuje dopiero po zebraniu wszystkich
+    // stron (karta F10), więc nie przerywa po pierwszych pięciu.
+    if (!wszystkieStrony && zebrane.length >= MAKS_WERSJI) break;
     if (!jestNastepna) break;
   }
 
@@ -237,4 +241,63 @@ export async function szukajZamiennikow({ utwor, konto = null, odczekaj } = {}) 
     wersje: wedlugRoku(innych).slice(0, MAKS_WERSJI),
     tryb: TRYB_DOPASOWANIA.INNY_WYKONAWCA,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Wyszukiwanie dowolnego utworu na E4 — „Wyszukaj inny utwór samodzielnie”
+// (karta F10, prośba właściciela z 28.11.2026; wzór: prototyp_v5.html).
+// ---------------------------------------------------------------------------
+
+/** Ile znaków musi mieć wykonawca albo tytuł, żeby ruszyło wyszukiwanie. */
+export const MIN_ZNAKOW_SZUKANIA = 2;
+
+/** Czy któreś z pól ma dość znaków, żeby szukać (prototyp v5: `findReady`). */
+export function czyGotoweDoSzukania({ wykonawca = '', tytul = '' } = {}) {
+  return Math.max(String(wykonawca).trim().length, String(tytul).trim().length) >= MIN_ZNAKOW_SZUKANIA;
+}
+
+/** Cudzysłów zepsułby filtr pola w zapytaniu Spotify — usuwamy go. */
+function bezCudzyslowu(tekst) {
+  return String(tekst ?? '').replaceAll('"', '').trim();
+}
+
+/**
+ * Utwory pasujące do wpisanego wykonawcy i tytułu (wystarczy jedno z pól).
+ *
+ * Tak jak w prototypie v5:
+ * 1. Dokładne zapytanie z filtrami pól: `track:"<tytuł>" artist:"<wykonawca>"`.
+ * 2. Gdy nic nie zwróci (literówka, brak polskich znaków) — zwykłe wyszukiwanie
+ *    słów, a widok dopisuje, że to wyniki przybliżone.
+ *
+ * Spotify oddaje wyniki według trafności, więc przeglądamy pełne 3 strony
+ * po 10 (D5) i dopiero z nich bierzemy 5 najnowszych dostępnych utworów
+ * (A1). Wypada sam niedostępny utwór (`pomin`) i utwory z listy `bezTych`
+ * (wersje, które E4 już pokazuje wyżej). W najgorszym razie 6 zapytań.
+ *
+ * Ochrona danych (P0): w zapytaniu jedzie tylko to, co wpisał użytkownik.
+ *
+ * @returns {Promise<{wyniki: object[], przyblizone: boolean}>}
+ */
+export async function szukajDowolnych({
+  wykonawca = '', tytul = '', pomin = null, bezTych = [], konto = null, odczekaj,
+} = {}) {
+  if (!czyGotoweDoSzukania({ wykonawca, tytul })) return { wyniki: [], przyblizone: false };
+
+  const w = bezCudzyslowu(wykonawca);
+  const t = bezCudzyslowu(tytul);
+  const wykluczone = new Set(bezTych.map((x) => x?.adres ?? x?.id).filter(Boolean));
+
+  const pasuje = (utwor) => utwor.dostepny !== false
+    && !(pomin && tenSamUtwor(utwor, pomin))
+    && !wykluczone.has(utwor.adres ?? utwor.id);
+
+  const dokladne = [t && `track:"${t}"`, w && `artist:"${w}"`].filter(Boolean).join(' ');
+  const pierwsze = await zbierz({ q: dokladne, konto, odczekaj, pasuje, wszystkieStrony: true });
+  if (pierwsze.length > 0) {
+    return { wyniki: wedlugRoku(pierwsze).slice(0, MAKS_WERSJI), przyblizone: false };
+  }
+
+  const slowa = [w, t].filter(Boolean).join(' ');
+  const drugie = await zbierz({ q: slowa, konto, odczekaj, pasuje, wszystkieStrony: true });
+  return { wyniki: wedlugRoku(drugie).slice(0, MAKS_WERSJI), przyblizone: drugie.length > 0 };
 }

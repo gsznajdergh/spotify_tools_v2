@@ -479,8 +479,49 @@ function wybierzPola(obiekt, fields) {
  * parametr `market` zwykle je odfiltruje (docs/plan.md, 2.3). Dzięki temu
  * F05-KA3 — „aplikacja odfiltrowuje wersje niedostępne” — da się sprawdzić testem.
  */
+/** Małe litery bez polskich znaków — do porównań w wyszukiwaniu dowolnym. */
+function bezZnakow(tekst) {
+  return String(tekst ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+}
+
+/**
+ * Wszystkie utwory, które atrapa zna, bez powtórzeń: wersje z wyszukiwania,
+ * utwory z playlist i z Polubionych. Pula dla wyszukiwania dowolnego utworu
+ * (karta F10) — prawdziwe Spotify przeszukuje cały katalog.
+ */
+function pulaUtworow(dane) {
+  const znane = new Map();
+  const dodaj = (u) => { if (u?.uri && u.type !== 'episode' && !u.uri.startsWith('spotify:local:') && !znane.has(u.uri)) znane.set(u.uri, u); };
+  for (const lista of Object.values(dane.wersje ?? {})) lista.forEach(dodaj);
+  for (const p of dane.playlisty ?? []) (p._pozycje ?? []).forEach((x) => dodaj(x.track));
+  for (const lista of Object.values(dane.polubione ?? {})) lista.forEach((x) => dodaj(x.track));
+  return [...znane.values()];
+}
+
+/**
+ * Wyszukiwanie dowolnego utworu (karta F10): zapytanie BEZ filtra `track:`.
+ * Sam `artist:"…"` szuka po pierwszym wykonawcy; zwykłe słowa — każde słowo
+ * musi wystąpić w tytule albo u wykonawcy, bez wielkości liter i polskich
+ * znaków (tak jak w Spotify, które wybacza brak ogonków).
+ */
+function wynikiDowolne(dane, q) {
+  const wykonawca = q.match(/artist:"([^"]+)"/)?.[1] ?? null;
+  const pula = pulaUtworow(dane);
+  if (wykonawca) {
+    const chciany = bezZnakow(wykonawca.trim());
+    return pula.filter((u) => bezZnakow(u.artists?.[0]?.name) === chciany);
+  }
+  const slowa = bezZnakow(q).split(/\s+/).filter(Boolean);
+  if (slowa.length === 0) return [];
+  return pula.filter((u) => {
+    const opis = bezZnakow(`${u.name} ${(u.artists ?? []).map((a) => a.name).join(' ')}`);
+    return slowa.every((s) => opis.includes(s));
+  });
+}
+
 function wynikiSzukania(dane, parametry, { limit, offset }) {
   const q = parametry.q ?? '';
+  if (!/track:"/.test(q)) return stronaSzukania(wynikiDowolne(dane, q), { limit, offset });
   const szukanyTytul = q.match(/track:"([^"]+)"/)?.[1] ?? q;
   const szukanyWykonawca = q.match(/artist:"([^"]+)"/)?.[1] ?? null;
   const bazowy = tytulBazowy(szukanyTytul);
@@ -509,6 +550,11 @@ function wynikiSzukania(dane, parametry, { limit, offset }) {
     wszystkie = wszystkie.filter((u) => u.artists[0].name.toLowerCase() === chciany);
   }
 
+  return stronaSzukania(wszystkie, { limit, offset });
+}
+
+/** Jedna strona odpowiedzi `GET /v1/search` z listy utworów. */
+function stronaSzukania(wszystkie, { limit, offset }) {
   const wycinek = wszystkie.slice(offset, offset + limit);
   return {
     tracks: {

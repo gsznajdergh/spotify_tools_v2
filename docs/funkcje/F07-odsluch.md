@@ -47,7 +47,7 @@ Czyta „konto Premium” z Konta Spotify (`GET /me`, pole `product`, `user-read
 Poziom P0. Karta dokłada trzy uprawnienia: `streaming` (odtwarzanie przez SDK), `user-modify-playback-state` (wymagane przez `PUT /me/player/play`) i `user-read-email` (wymagane przez SDK; e-mail nie jest odczytywany — plan D39f, decyzja właściciela 28.11.2026). Po ich dodaniu trzeba się raz wylogować i zalogować ponownie. Token trafia tylko do SDK Spotify (`sdk.scdn.co`, N3). Przyczyna błędu odsłuchu trafia do konsoli przeglądarki bez tokenu i danych konta. Testy na atrapie odtwarzacza; konto „Użytkownik B” do testu braku Premium.
 
 ## Poza zakresem tej karty
-Odsłuch na E3 (odsłuch na E2 dopisany 28.11.2026, punkt 10), regulacja głośności, link „Otwórz w Spotify” zamiast odsłuchu (odrzucony w DEC-7), sekcja „Wyszukaj inny utwór samodzielnie” z prototypu v5 (osobna funkcja, do zaplanowania).
+Odsłuch na E3 (odsłuch na E2 dopisany 28.11.2026, punkt 10), regulacja głośności, link „Otwórz w Spotify” zamiast odsłuchu (odrzucony w DEC-7), sekcja „Wyszukaj inny utwór samodzielnie” z prototypu v5 (zbudowana 28.11.2026 jako karta F10).
 
 ## Jak sprawdzić ręcznie
 1. W trybie atrapy jako Użytkownik A kliknij ▶ przy jednej wersji: zielone koło z pauzą, „Odtwarzanie…”, pasek na dole z czasem, który biegnie.
