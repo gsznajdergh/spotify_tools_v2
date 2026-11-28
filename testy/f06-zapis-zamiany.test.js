@@ -1,7 +1,7 @@
 /**
  * Karta F06 — zapis zamiany na playliście.
  *
- * Kryteria akceptacji w tym pliku: F06-KA1 … F06-KA5 i F06-KA7 … F06-KA10.
+ * Kryteria akceptacji w tym pliku: F06-KA1 … F06-KA5, F06-KA7 … F06-KA11.
  * F06-KA6 sprawdza właściciel ręcznie, na kopii playlisty na swoim koncie —
  * testy automatyczne nie łączą się z prawdziwym Spotify (AGENTS.md).
  *
@@ -723,7 +723,7 @@ describe('F06-KA11 · dodanie przeszło, usunięcie nie — trzeci stan zapisu (
     expect(zapisy().map((z) => z.metoda)).toEqual(['POST']);
   });
 
-  it('przy powtórzonym utworze komunikat wymienia wszystkie pozycje', async () => {
+  it('przy powtórzonym utworze komunikat podaje numery, na których wersja naprawdę stoi', async () => {
     const numery = numeryZDanych('pl-podroze', 'droga-numer-siedem');
     const playlisty = await wczytane();
     const playlista = playlistaPoNazwie(playlisty, 'Podróże');
@@ -741,8 +741,80 @@ describe('F06-KA11 · dodanie przeszło, usunięcie nie — trzeci stan zapisu (
     }
     przywroc();
 
-    expect(powod.numery).toEqual(numery);
-    expect(komunikatZapisu(powod).komunikat).toContain(`pozycje ${numery[0]} i ${numery[1]}`);
+    // Numery czytamy z playlisty, nie wyliczamy w teście: dopóki stary utwór
+    // nie został usunięty, nowe wersje stoją dalej niż pozycje sprzed zapisu
+    // (przy 15 i 25 — na 15 i 26). Komunikat ma podać to, co użytkownik
+    // naprawdę zobaczy w Spotify (znalezisko Z10).
+    const po = await pozycjeWSpotify(playlista.id);
+    const naprawde = po.filter((x) => x.adres === wersja.adres).map((x) => x.numer);
+    expect(naprawde).toHaveLength(numery.length);
+    expect(powod.numery).toEqual(naprawde);
+    expect(komunikatZapisu(powod).komunikat)
+      .toContain(`pozycje ${naprawde[0]} i ${naprawde[1]}`);
+  });
+
+  it('gdy padnie drugie dodanie, komunikat mówi o pozycji, która już stoi', async () => {
+    const numery = numeryZDanych('pl-podroze', 'droga-numer-siedem');
+    const playlisty = await wczytane();
+    const playlista = playlistaPoNazwie(playlisty, 'Podróże');
+    const utwor = pozycja(playlista, numery[0]).utwor;
+    const wersja = await pierwszaWersja(utwor);
+
+    // Pierwsze wstawienie przechodzi, drugie pada. Playlista JEST wtedy
+    // zmieniona, więc to też trzeci stan, nie „playlista bez zmian”.
+    const atrapaFetch = globalThis.fetch;
+    let postow = 0;
+    globalThis.fetch = async (zasob, opcje = {}) => {
+      if ((opcje.method ?? 'GET').toUpperCase() === 'POST') {
+        postow += 1;
+        if (postow === 2) {
+          return new Response(JSON.stringify({ error: { status: 500, message: 'Blad dodawania' } }), {
+            status: 500,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+      }
+      return atrapaFetch(zasob, opcje);
+    };
+
+    let powod = null;
+    try {
+      await zapiszZamiane({
+        playlista, utwor, adresWybranej: kluczWersji(wersja), odczekaj: async () => {},
+      });
+    } catch (e) {
+      powod = e;
+    }
+    globalThis.fetch = atrapaFetch;
+
+    expect(powod).toBeInstanceOf(BladNiedokonczonejZamiany);
+    const po = await pozycjeWSpotify(playlista.id);
+    const naprawde = po.filter((x) => x.adres === wersja.adres).map((x) => x.numer);
+    expect(powod.numery).toEqual(naprawde);
+    expect(komunikatZapisu(powod).komunikat).not.toContain('Playlista jest bez zmian');
+  });
+
+  it('gdy nie zdąży dodać nic, komunikat mówi o playliście bez zmian', async () => {
+    const playlisty = await wczytane();
+    const playlista = playlistaPoNazwie(playlisty, 'Poranek');
+    const utwor = pozycja(playlista, 12).utwor;
+    const wersja = await pierwszaWersja(utwor);
+    const przed = await pozycjeWSpotify(playlista.id);
+
+    atrapa.scenariusz('blad-zapisu');
+    let powod = null;
+    try {
+      await zapiszZamiane({
+        playlista, utwor, adresWybranej: kluczWersji(wersja), odczekaj: async () => {},
+      });
+    } catch (e) {
+      powod = e;
+    }
+
+    // Nic nie zostało dodane, więc F06-KA3 mówi prawdę i zostaje.
+    expect(powod).not.toBeInstanceOf(BladNiedokonczonejZamiany);
+    expect(komunikatZapisu(powod).komunikat).toBe(KOMUNIKAT_BLEDU_ZAPISU);
+    expect(await pozycjeWSpotify(playlista.id)).toEqual(przed);
   });
 
   it('wygaśnięcie sesji przy usuwaniu zostaje błędem sesji, nie trzecim stanem', async () => {
@@ -789,9 +861,23 @@ describe('F06 · przypadki brzegowe z karty', () => {
       powod = e;
     }
 
-    expect(komunikatZapisu(powod).komunikat)
-      .toBe('Brak połączenia ze Spotify. Sprawdź internet i spróbuj ponownie.');
+    const opis = komunikatZapisu(powod);
+    expect(opis.komunikat).toBe('Brak połączenia ze Spotify. Sprawdź internet i spróbuj ponownie.');
     expect(licznikNiedostepnych(playlisty)).toBe(licznikPrzed);
+
+    // Specyfikacja, sekcja 9: ten komunikat ma przycisk „Spróbuj ponownie”,
+    // a na E4 powtarza on zapis, nie wyszukiwanie (znalezisko Z4).
+    const html = widokE4({
+      playlista,
+      numer: 12,
+      utwor,
+      skad: 'e2',
+      wersje: [wersja],
+      wybrana: kluczWersji(wersja),
+      bladZapisu: opis,
+    });
+    expect(html).toContain('Spróbuj ponownie');
+    expect(html).toMatch(/data-akcja="zapisz-zamiane"[^>]*>\s*Spróbuj ponownie/);
   });
 
   it('bez wybranej wersji zapis jest blokowany przed wysłaniem', async () => {

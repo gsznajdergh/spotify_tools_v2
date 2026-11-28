@@ -33,7 +33,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 - F05: link przy każdej wersji na ekranie „Wybierz zamiennik” ma angielską etykietę „PLAY ON SPOTIFY”, choć cały interfejs jest polski. Wytyczne marki Spotify dopuszczają tylko trzy etykiety i wszystkie są po angielsku — to nazwany wyjątek od A9 (`docs/plan.md`, 2.12 i sekcja 10 P4).
 - F06: gdy ten sam niedostępny utwór stoi kilka razy na jednej playliście, jedno kliknięcie „Zapisz” wstawia wybraną wersję na wszystkie te pozycje, a licznik maleje o ich liczbę, nie o jeden (DEC-20). Ten sam utwór na innej playliście to osobna zamiana.
 - F06: nowa wersja ma w Spotify bieżącą datę dodania — starej daty nie da się zachować (A11).
-- F06: „za dużo zapytań” przy zapisie pokazuje komunikat o nieudanym zapisie i aplikacja nie ponawia go sama; playlista zostaje bez zmian (A4).
+- F06: „za dużo zapytań” przy zapisie pokazuje komunikat o nieudanym zapisie i aplikacja nie ponawia go sama (A4). Jeśli odmowa przyszła przed dodaniem nowej wersji, playlista zostaje bez zmian; jeśli po — aplikacja mówi to wprost i podaje pozycje, na których stoją teraz obie wersje.
 - F01: gdy w `.env` nie ma `VITE_SPOTIFY_CLIENT_ID`, przycisk logowania prowadzi na stronę Spotify z pustym identyfikatorem i Spotify odpowiada błędem. To ustawienie, nie błąd aplikacji — karta F01 nie opisuje komunikatu dla brakującej konfiguracji.
 
 ## Znane ograniczenia

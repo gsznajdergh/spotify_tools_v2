@@ -170,6 +170,23 @@ export function zapiszZamiane(opcje) {
   return obietnica;
 }
 
+/**
+ * Błąd dla przerwanego zapisu, dobrany do tego, co zostało na playliście.
+ *
+ * Gdy nic jeszcze nie zostało dodane, playlista naprawdę jest bez zmian i
+ * komunikat z F06-KA3 mówi prawdę — oddajemy pierwotny błąd. Gdy coś już
+ * stoi, to trzeci stan z F06-KA11.
+ *
+ * Wygaśnięcie sesji zostaje błędem sesji nawet wtedy, gdy część wersji już
+ * stoi: karta wymaga dialogu „Sesja wygasła” (F01-KA5). To znane ograniczenie
+ * — znalezisko Z11 z drugiej tury weryfikacji Fazy C, otwarte.
+ */
+function przerwanaZamiana(dodane, powod) {
+  if (powod instanceof BladSesji) return powod;
+  if (dodane.length === 0) return powod;
+  return new BladNiedokonczonejZamiany([...dodane].sort((a, b) => a - b), powod);
+}
+
 async function zapisz({ playlista, utwor, adresWybranej, odczekaj } = {}) {
   // --- Zanim cokolwiek wyjdzie do Spotify (N5, D10) ---
   if (!playlista?.id) throw new BladZablokowanegoZapisu(KOMUNIKAT_NIC_DO_ZAMIANY);
@@ -188,16 +205,34 @@ async function zapisz({ playlista, utwor, adresWybranej, odczekaj } = {}) {
   // --- Krok 2: dodanie wybranej wersji na pozycje niedostępnego utworu ---
   // Od najwyższego numeru w dół: wstawienie przesuwa wszystko, co stoi za nim,
   // więc idąc z góry nie musimy przeliczać numerów, które jeszcze przed nami.
+  //
+  // `dodane` trzyma numery, na których nowa wersja NAPRAWDĘ stoi w tej chwili.
+  // To nie to samo co `numery`: każde wstawienie na niższy numer przesuwa o
+  // jedno wszystko, co stoi dalej — więc wersję wstawioną wcześniej, na
+  // wyższym numerze. Przy pozycjach 15 i 25 nowe wersje kończą na 15 i 26,
+  // dopóki stary utwór nie zostanie usunięty. Komunikat o niedokończonej
+  // zamianie musi podać te prawdziwe numery, nie te sprzed zapisu
+  // (znalezisko Z10 z drugiej tury weryfikacji Fazy C).
   let wersja = null;
-  for (const numer of [...numery].reverse()) {
-    const odpowiedz = await zapytaj(`/playlists/${playlista.id}/items`, {
-      metoda: 'POST',
-      // Spotify liczy pozycje od zera, użytkownik i model danych — od jednego.
-      cialo: { uris: [adresWybranej], position: numer - 1 },
-      ponowienia: 0,
-      ...(odczekaj ? { odczekaj } : {}),
-    });
-    wersja = odpowiedz?.snapshot_id ?? wersja;
+  const dodane = [];
+  try {
+    for (const numer of [...numery].reverse()) {
+      const odpowiedz = await zapytaj(`/playlists/${playlista.id}/items`, {
+        metoda: 'POST',
+        // Spotify liczy pozycje od zera, użytkownik i model danych — od jednego.
+        cialo: { uris: [adresWybranej], position: numer - 1 },
+        ponowienia: 0,
+        ...(odczekaj ? { odczekaj } : {}),
+      });
+      wersja = odpowiedz?.snapshot_id ?? wersja;
+      for (let i = 0; i < dodane.length; i += 1) dodane[i] += 1;
+      dodane.push(numer);
+    }
+  } catch (powod) {
+    // Gdy przy powtórzonym utworze przejdzie pierwsze wstawienie, a padnie
+    // drugie, playlista JEST zmieniona — tak samo jak przy nieudanym
+    // usuwaniu, więc komunikat musi być ten sam (F06-KA11).
+    throw przerwanaZamiana(dodane, powod);
   }
 
   // --- Krok 3: usunięcie niedostępnego utworu po adresie ---
@@ -217,10 +252,7 @@ async function zapisz({ playlista, utwor, adresWybranej, odczekaj } = {}) {
       ...(odczekaj ? { odczekaj } : {}),
     });
   } catch (powod) {
-    // Sesja wygasła to inna sprawa: tam zapytanie nie zostało wykonane,
-    // a użytkownik ma zobaczyć dialog „Sesja wygasła” (F01-KA5).
-    if (powod instanceof BladSesji) throw powod;
-    throw new BladNiedokonczonejZamiany(numery, powod);
+    throw przerwanaZamiana(dodane, powod);
   }
 
   return { numery, wersjaPlaylisty: odpowiedz?.snapshot_id ?? wersja };

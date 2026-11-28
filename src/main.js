@@ -470,7 +470,10 @@ export function komunikatZapisu(powod) {
     return { komunikat: komunikatNiedokonczonejZamiany(powod.numery), wariant: 'blad' };
   }
   if (powod instanceof BladZablokowanegoZapisu) return { komunikat: powod.message, wariant: 'blad' };
-  if (powod instanceof BladPolaczenia) return { komunikat: powod.message, wariant: 'blad' };
+  if (powod instanceof BladPolaczenia) {
+    // Sekcja 9 specyfikacji: ten komunikat ma przycisk „Spróbuj ponownie”.
+    return { komunikat: powod.message, wariant: 'blad', ponowienie: true };
+  }
   return { komunikat: KOMUNIKAT_BLEDU_ZAPISU, wariant: 'blad' };
 }
 

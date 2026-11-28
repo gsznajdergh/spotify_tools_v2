@@ -237,11 +237,15 @@ function tresc({ wersje, tryb, szukanie, blad, wybrana, powrot, zapisywanie = fa
   // Komunikat nieudanego zapisu stoi NAD przyciskami i POD listą wersji
   // (design.md, sekcja 13 „Błąd zapisu”). Zaznaczenie zostaje: po błędzie
   // użytkownik ma kliknąć „Zapisz” jeszcze raz, a nie wybierać od nowa.
+  // Przy braku połączenia specyfikacja (sekcja 9) wymaga przycisku „Spróbuj
+  // ponownie” — tutaj powtarza on zapis, nie wyszukiwanie (znalezisko Z4
+  // z weryfikacji Fazy C).
   const komunikatZapisu = bladZapisu
     ? komunikat(
       bladZapisu.wariant === 'ostrzezenie' ? 'ostrzezenie' : 'blad',
       bladZapisu.komunikat ?? KOMUNIKAT_BLEDU_ZAPISU,
       bladZapisu.wariant === 'ostrzezenie' ? 'status' : 'alert',
+      bladZapisu.ponowienie ? 'zapisz-zamiane' : null,
     )
     : '';
 
@@ -348,11 +352,17 @@ function przyciski({ powrot, etykietaPowrotu, zapisMozliwy, pokazZapisz, zapisyw
       ${podpowiedz}`;
 }
 
-function komunikat(wariant, tresc, rola, zPonowieniem = false) {
+/**
+ * @param {string|boolean|null} ponowienieAkcja — działanie przycisku „Spróbuj
+ *   ponownie”: `'odswiez'` powtarza wyszukiwanie, `'zapisz-zamiane'` powtarza
+ *   zapis. `true` zostaje przy wyszukiwaniu, dla starszych wywołań.
+ */
+function komunikat(wariant, tresc, rola, ponowienieAkcja = null) {
   const ikony = { informacja: 'i', ostrzezenie: '!', blad: '!' };
-  const ponowienie = zPonowieniem
+  const akcja = ponowienieAkcja === true ? 'odswiez' : ponowienieAkcja;
+  const ponowienie = akcja
     ? `
-        <button type="button" class="przycisk przycisk--drugorzedny przycisk--maly" data-akcja="odswiez">
+        <button type="button" class="przycisk przycisk--drugorzedny przycisk--maly" data-akcja="${akcja}">
           Spróbuj ponownie
         </button>`
     : '';
