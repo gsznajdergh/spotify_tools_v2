@@ -25,6 +25,7 @@
  * potrzebują przeglądarki, a ekran rysuje się w jednym miejscu (main.js).
  */
 
+import { niedostepnePozycje } from '../spotify/dostepnosc.js';
 import { naglowekKonta, stopka } from './sesja.js';
 import { sciezka } from './sciezka.js';
 
@@ -158,10 +159,19 @@ function kafelek(playlista) {
     ? 'Playlista innej osoby — nie można jej sprawdzić'
     : liczbaUtworow(iloscUtworow(playlista));
 
+  // Liczbę niedostępnych liczymy tą samą funkcją, co licznik na pasku akcji
+  // (`dostepnosc.js`), więc kafelki zawsze sumują się do niego — reguła z A2
+  // i A8 ma jedno miejsce, a nie kopię w widoku.
+  const niedostepne = niedostepnePozycje(playlista).length;
+  const dopisek = niedostepne > 0
+    ? `
+        <p class="karta__opis karta__opis--niedostepne">${liczbaNiedostepnych(niedostepne)}</p>`
+    : '';
+
   const srodek = `
-        <div class="karta__okladka" aria-hidden="true">♪</div>
+        ${okladka(playlista)}
         <p class="karta__nazwa" title="${tekst(playlista.nazwa)}">${tekst(playlista.nazwa)}</p>
-        <p class="karta__opis">${tekst(opis)}</p>`;
+        <p class="karta__opis">${tekst(opis)}</p>${dopisek}`;
 
   // Kafelek prowadzi na E2 (karta F03 punkt 1). Zwykły link, a nie przycisk:
   // działa Ctrl+klik i „otwórz w nowej karcie”, a router i tak słucha zmiany
@@ -175,6 +185,27 @@ function kafelek(playlista) {
       <li class="karta ${cudza ? 'karta--cudza' : ''}" data-playlista="${tekst(playlista.id)}">
         ${tresc}
       </li>`;
+}
+
+/**
+ * Okładka playlisty na kafelku (design.md sekcja 6: okładka 1:1, radius 6px).
+ *
+ * Grafikę oddaje Spotify w polu `images`; kafelek pokazuje ją bez nakładek
+ * i bez przycinania, tak jak każą wytyczne Spotify (design.md sekcja 11).
+ * Playlista bez okładki — pusta albo świeżo utworzona — dostaje zapas z nutką,
+ * żeby siatka nie miała dziur.
+ *
+ * `alt` jest puste, a cały kwadrat ukryty dla czytników ekranu, bo nazwa
+ * playlisty stoi w kafelku zaraz pod grafiką i nie ma powodu czytać jej dwa
+ * razy. `loading="lazy"` oszczędza łącze przy koncie z wieloma playlistami:
+ * siatka 40 kafelków to inaczej 40 grafik naraz.
+ */
+function okladka(playlista) {
+  const grafika = playlista.okladka
+    ? `<img class="karta__okladka-obraz" src="${tekst(playlista.okladka)}" alt=""
+            loading="lazy" decoding="async">`
+    : '♪';
+  return `<div class="karta__okladka" aria-hidden="true">${grafika}</div>`;
 }
 
 /**
@@ -204,6 +235,26 @@ export function liczbaUtworow(ile) {
   if (ile === 1) return '1 utwór';
   if (reszta10 >= 2 && reszta10 <= 4 && !(reszta100 >= 12 && reszta100 <= 14)) return `${ile} utwory`;
   return `${ile} utworów`;
+}
+
+/**
+ * Ile niedostępnych utworów ma ta playlista — drugi wiersz opisu na kafelku
+ * (karta F02 punkt 2, DEC-23). Odmiana jak w `liczbaUtworow`, tylko z
+ * przymiotnikiem: 1 niedostępny utwór, 2–4 niedostępne utwory, 5 i więcej
+ * niedostępnych utworów.
+ *
+ * Wiersz pojawia się dopiero od jednego niedostępnego utworu: na playliście
+ * bez nich nie ma o czym pisać, a „0 niedostępnych” na każdym kafelku byłoby
+ * szumem.
+ */
+export function liczbaNiedostepnych(ile) {
+  const reszta100 = ile % 100;
+  const reszta10 = ile % 10;
+  if (ile === 1) return '1 niedostępny utwór';
+  if (reszta10 >= 2 && reszta10 <= 4 && !(reszta100 >= 12 && reszta100 <= 14)) {
+    return `${ile} niedostępne utwory`;
+  }
+  return `${ile} niedostępnych utworów`;
 }
 
 /** „z 1 playlisty”, ale „z 40 playlist” (karta F02, punkt 1). */

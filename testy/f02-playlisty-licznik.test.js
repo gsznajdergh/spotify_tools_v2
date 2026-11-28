@@ -38,7 +38,13 @@ import {
   niedostepnePozycje,
   rodzajPozycji,
 } from '../src/spotify/dostepnosc.js';
-import { widokE1, iloscUtworow, liczbaUtworow, odmianaPlaylist } from '../src/widoki/e1.js';
+import {
+  widokE1,
+  iloscUtworow,
+  liczbaNiedostepnych,
+  liczbaUtworow,
+  odmianaPlaylist,
+} from '../src/widoki/e1.js';
 
 const TOKEN = 'atrapa-token-dostepu';
 
@@ -655,5 +661,131 @@ describe('F02 · kształt odpowiedzi Spotify (sprawdzone na prawdziwym koncie 25
     const odcinek = { is_local: false, item: { episode: true, uri: 'spotify:episode:e1', is_playable: false } };
     expect(rodzajPozycji(odcinek)).toBe(RODZAJ_POZYCJI.ODCINEK_PODCASTU);
     expect(czyLiczySieDoLicznika(odcinek)).toBe(false);
+  });
+});
+
+describe('F02-KA6 · okładka playlisty na kafelku (DEC-22)', () => {
+  // Atrapa oddaje playlisty tak, jak przychodzą ze Spotify, więc okładkę
+  // dopisujemy w teście — dane startowe zostają bez grafik (DEC-22). Adresy są
+  // fikcyjne i nikt ich nie pobiera: `widokE1` zwraca tekst, nie rysuje DOM.
+  const OKLADKI = [
+    { url: 'https://atrapa.test/poranek-640.jpg', width: 640, height: 640 },
+    { url: 'https://atrapa.test/poranek-300.jpg', width: 300, height: 300 },
+    { url: 'https://atrapa.test/poranek-60.jpg', width: 60, height: 60 },
+  ];
+
+  it('playlista z okładką: kafelek pokazuje grafikę ze Spotify', async () => {
+    const dane = daneStartowe();
+    dane.playlisty.find((p) => p.id === 'pl-poranek').images = OKLADKI;
+    wlacz(dane);
+
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+    const html = widokE1({ playlisty, licznik });
+
+    // Rozmiar docelowy to 300 px, nie największy dostępny: kwadrat kafelka ma
+    // 180–240 px, a konto może mieć kilkadziesiąt playlist naraz.
+    expect(playlisty.find((p) => p.id === 'pl-poranek').okladka).toBe(OKLADKI[1].url);
+    expect(html).toContain('karta__okladka-obraz');
+    expect(html).toContain(`src="${OKLADKI[1].url}"`);
+    // Nazwa playlisty stoi w kafelku pod grafiką, więc obraz nie dubluje jej
+    // dla czytnika ekranu; `lazy` oszczędza łącze przy dużej siatce.
+    expect(html).toContain('alt=""');
+    expect(html).toContain('loading="lazy"');
+  });
+
+  it('playlista bez okładki: kafelek pokazuje zastępczy znak, siatka zostaje równa', async () => {
+    const dane = wlacz();
+
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+    const html = widokE1({ playlisty, licznik });
+
+    expect(playlisty.every((p) => p.okladka === null)).toBe(true);
+    expect(html).not.toContain('karta__okladka-obraz');
+    expect(html).toContain('♪');
+    // Każda playlista ma swój kafelek, mimo braku grafik.
+    expect((html.match(/karta__okladka/g) ?? [])).toHaveLength(playlisty.length);
+    expect(playlisty).toHaveLength(dane.biblioteka['uzytkownik-a'].length - 1);
+  });
+
+  it('okładka bez podanych wymiarów: bierzemy pierwszą z listy', async () => {
+    // Dla playlisty bez własnej grafiki Spotify składa mozaikę z okładek
+    // utworów i czasem nie podaje jej wymiarów.
+    const dane = daneStartowe();
+    dane.playlisty.find((p) => p.id === 'pl-trening').images = [
+      { url: 'https://atrapa.test/mozaika.jpg', width: null, height: null },
+    ];
+    wlacz(dane);
+
+    const { playlisty } = await wczytajWszystko({ odczekaj });
+
+    expect(playlisty.find((p) => p.id === 'pl-trening').okladka).toBe('https://atrapa.test/mozaika.jpg');
+  });
+
+  it('pusta albo uszkodzona lista `images`: brak okładki, bez wyjątku', async () => {
+    const dane = daneStartowe();
+    dane.playlisty.find((p) => p.id === 'pl-wieczor').images = [];
+    // Wpis bez adresu — gdyby Spotify kiedyś oddało niepełną pozycję.
+    dane.playlisty.find((p) => p.id === 'pl-podroze').images = [{ width: 640, height: 640 }];
+    wlacz(dane);
+
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+
+    expect(playlisty.find((p) => p.id === 'pl-wieczor').okladka).toBe(null);
+    expect(playlisty.find((p) => p.id === 'pl-podroze').okladka).toBe(null);
+    // Licznik nie zależy od okładek (F02-KA1).
+    expect(licznik).toBe(oczekiwanyLicznik(dane));
+  });
+});
+
+describe('F02-KA7 · liczba niedostępnych na kafelku (DEC-23)', () => {
+  it('playlista z niedostępnymi: wiersz pod liczbą utworów', async () => {
+    wlacz();
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+    const html = widokE1({ playlisty, licznik });
+
+    const zNiedostepnymi = playlisty.filter((p) => niedostepnePozycje(p).length > 0);
+    expect(zNiedostepnymi.length).toBeGreaterThan(0);
+    for (const playlista of zNiedostepnymi) {
+      expect(html).toContain(liczbaNiedostepnych(niedostepnePozycje(playlista).length));
+    }
+    expect((html.match(/karta__opis--niedostepne/g) ?? [])).toHaveLength(zNiedostepnymi.length);
+  });
+
+  it('kafelki sumują się do licznika na pasku akcji', async () => {
+    wlacz();
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+
+    // Widok i pasek akcji liczą tą samą funkcją, więc suma po kafelkach musi
+    // dać dokładnie licznik — inaczej użytkownik widzi dwie różne prawdy.
+    const suma = playlisty.reduce((ile, p) => ile + niedostepnePozycje(p).length, 0);
+    expect(suma).toBe(licznik);
+    expect(suma).toBe(licznikNiedostepnych(playlisty));
+  });
+
+  it('playlista bez niedostępnych nie dostaje wiersza', async () => {
+    const dane = daneStartowe();
+    for (const playlista of dane.playlisty) {
+      for (const pozycja of playlista._pozycje) {
+        if (pozycja.track) pozycja.track.is_playable = true;
+      }
+    }
+    wlacz(dane);
+
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+    const html = widokE1({ playlisty, licznik });
+
+    expect(licznik).toBe(0);
+    expect(html).not.toContain('karta__opis--niedostepne');
+    // Liczba utworów zostaje — zniknął tylko drugi wiersz.
+    expect(html).toContain('karta__opis');
+  });
+
+  it('odmiana: 1 niedostępny utwór, 2–4 niedostępne utwory, 5 i więcej niedostępnych utworów', () => {
+    expect(liczbaNiedostepnych(1)).toBe('1 niedostępny utwór');
+    expect(liczbaNiedostepnych(3)).toBe('3 niedostępne utwory');
+    expect(liczbaNiedostepnych(5)).toBe('5 niedostępnych utworów');
+    // Nastki idą z dopełniaczem, mimo końcówki 2–4.
+    expect(liczbaNiedostepnych(12)).toBe('12 niedostępnych utworów');
+    expect(liczbaNiedostepnych(22)).toBe('22 niedostępne utwory');
   });
 });

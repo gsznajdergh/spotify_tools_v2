@@ -10,7 +10,7 @@ Użytkownik z kontem Premium słyszy każdą wersję przed wyborem, więc nie za
 
 ## Zachowanie
 1. Na E4 przy każdej wersji jest przycisk ▶.
-2. Kliknięcie ▶ odtwarza tę wersję w aplikacji, wiersz pokazuje „Odtwarzanie…”, a ▶ zmienia się w ■; ■ zatrzymuje.
+2. Kliknięcie ▶ odtwarza tę wersję w wyświetlonym poniżej statdartodym playerze Spotify
 3. Jednocześnie gra tylko jedna wersja; ▶ przy innej zatrzymuje poprzednią.
 4. Odsłuch nie zmienia wyboru i niczego nie zapisuje (N1).
 5. Wyjście z E4 („Zapisz”, „Anuluj”, ścieżka nawigacji) zatrzymuje odtwarzanie.

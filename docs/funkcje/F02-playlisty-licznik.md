@@ -10,7 +10,7 @@ Po zalogowaniu użytkownik widzi wszystkie swoje playlisty i jedną liczbę: ile
 
 ## Zachowanie
 1. Po zalogowaniu aplikacja wczytuje wszystkie playlisty użytkownika, które może edytować (własne — prywatne i publiczne — oraz współtworzone), i ich utwory, ze wskaźnikiem postępu „Sprawdzono 12 z 40 playlist” (A6). Brzmienie z 25.11.2026: wcześniej punkt obejmował też playlisty obserwowane (A2, `docs/plan.md` 2.16).
-2. Potem E1: ścieżka nawigacji „Playlisty”, siatka kafelków (nazwa, liczba utworów) i przycisk „Utwory niedostępne” z licznikiem.
+2. Potem E1: ścieżka nawigacji „Playlisty”, siatka kafelków (okładka, nazwa, liczba utworów) i przycisk „Utwory niedostępne” z licznikiem. Okładka to grafika playlisty ze Spotify (pole `images` z `GET /me/playlists`), pokazywana bez przycinania i bez nakładek, kwadrat 1:1 według `design.md` sekcja 6 i sekcja 11. Dopisane 28.11.2026 za zgodą właściciela (DEC-22): wcześniej punkt wymieniał tylko nazwę i liczbę utworów, a kafelek pokazywał zastępczy znak. Pod liczbą utworów kafelek pokazuje liczbę niedostępnych utworów tej playlisty, gdy jest ich co najmniej jeden (DEC-23); liczona jest tą samą regułą, co licznik na pasku akcji (A2, A8), więc kafelki sumują się do niego.
 3. Przycisk „Odśwież” na E1 wczytuje wszystko ponownie (A6).
 4. Sposób wykrywania niedostępności ustala Faza A (R1); karta nie zgaduje go na własną rękę.
 
@@ -23,10 +23,15 @@ Czyta Playlistę (identyfikator, nazwa, liczba utworów, możliwa edycja, wersja
 - F02-KA3 [test]: Gdy konto nie ma playlist, to E1 pokazuje „Nie masz jeszcze playlist.” i licznik 0.
 - F02-KA4 [test]: Gdy Spotify odpowie „za dużo zapytań”, to aplikacja czeka wskazany czas i kontynuuje; po 3 nieudanych próbach dla tej samej playlisty pokazuje komunikat z przyciskiem „Spróbuj ponownie”, a playlisty już wczytane zostają.
 - F02-KA5 [ręcznie]: Gdy właściciel otworzy E1 na swoim koncie, to liczba playlist zgadza się z aplikacją Spotify.
+- F02-KA6 [test]: Gdy playlista ma okładkę, to jej kafelek pokazuje tę grafikę; gdy playlisty nie ma okładki, to kafelek pokazuje zastępczy znak i siatka zostaje równa (DEC-22).
+- F02-KA7 [test]: Gdy playlista ma niedostępne utwory, to jej kafelek pokazuje ich liczbę pod liczbą utworów, a liczby ze wszystkich kafelków sumują się do licznika na pasku akcji; playlista bez niedostępnych utworów nie pokazuje tego wiersza (DEC-23).
 
 ## Przypadki brzegowe i błędy
 - Brak połączenia: komunikat z sekcji 9 z „Spróbuj ponownie”; nic nie jest zapisywane.
 - Playlista bez utworów: kafelek „0 utworów”, nie podnosi licznika.
+- Playlista bez okładki (pusta albo świeżo utworzona — Spotify nie zwraca wtedy grafiki): kafelek pokazuje zastępczy znak, siatka zostaje równa.
+- Playlista bez niedostępnych utworów: kafelek nie pokazuje drugiego wiersza opisu, zostaje sama liczba utworów.
+- Playlista, której utworów nie udało się wczytać: kafelek nie pokazuje liczby niedostępnych, bo jej nie znamy — nie wpisujemy zera.
 - Pliki lokalne i odcinki podcastów: nie liczą się do licznika (A8).
 - „Odśwież” w trakcie wczytywania jest nieaktywny; drugie kliknięcie nie uruchamia drugiego wczytywania.
 - Długie nazwy playlist: skracane z wielokropkiem, pełna nazwa w podpowiedzi.

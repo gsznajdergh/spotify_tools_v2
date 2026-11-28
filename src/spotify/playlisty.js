@@ -134,6 +134,46 @@ async function wszystkieStrony(sciezka, { parametry = {}, odczekaj }) {
  *
  * @param {boolean} opcje.tylkoDoEdycji — domyślnie `true`
  */
+/**
+ * Docelowa szerokość okładki na kafelku E1. Kwadrat ma w siatce 180–240 px,
+ * a Spotify oddaje okładki w rozmiarach 640, 300 i 60 px: 300 px to ten sam
+ * rozmiar, którym Spotify obsługuje własne siatki kafelków, i rozsądny
+ * kompromis — 640 px pod kwadrat 180 px to kilkanaście razy więcej pikseli,
+ * niż trzeba, a konto może mieć kilkadziesiąt playlist naraz.
+ *
+ * Gdyby okładki okazały się za miękkie na ekranach o podwójnej gęstości,
+ * właściwym rozwiązaniem jest `srcset` z pełną listą z pola `images`,
+ * a nie podniesienie tej liczby.
+ */
+const SZEROKOSC_OKLADKI = 300;
+
+/**
+ * Adres okładki playlisty z pola `images` (`GET /me/playlists`).
+ *
+ * Spotify oddaje kilka rozmiarów tej samej grafiki — dla playlisty z własną
+ * okładką jej skany, dla pozostałych mozaikę z okładek utworów, czasem bez
+ * podanych wymiarów. Bierzemy najmniejszą, która wystarczy kafelkowi, żeby nie
+ * ściągać grafiki 640 px pod kwadrat 180 px; gdy wymiarów nie ma, pierwszą
+ * z listy, bo Spotify podaje je od największej.
+ *
+ * Playlista bez utworów nie ma okładki w ogóle — wtedy `null`, a kafelek
+ * pokazuje zapas (design.md sekcja 6, karta F02).
+ */
+function okladkaPlaylisty(p) {
+  const obrazy = Array.isArray(p.images)
+    ? p.images.filter((obraz) => typeof obraz?.url === 'string' && obraz.url !== '')
+    : [];
+  if (obrazy.length === 0) return null;
+
+  const zWymiarem = obrazy
+    .filter((obraz) => Number.isFinite(obraz.width))
+    .sort((a, b) => a.width - b.width);
+  if (zWymiarem.length === 0) return obrazy[0].url;
+
+  const dosc = zWymiarem.find((obraz) => obraz.width >= SZEROKOSC_OKLADKI);
+  return (dosc ?? zWymiarem.at(-1)).url;
+}
+
 export async function wczytajPlaylisty({ konto, odczekaj, tylkoDoEdycji = true } = {}) {
   const uzytkownik = konto ?? (await pobierzKonto());
   const surowe = await wszystkieStrony('/me/playlists', { odczekaj });
@@ -145,6 +185,10 @@ export async function wczytajPlaylisty({ konto, odczekaj, tylkoDoEdycji = true }
     // starsza postać odpowiedzi i atrapa — w `tracks.total` (docs/plan.md 2.17).
     // Gdy nie podaje jej wcale, kafelek liczy pozycje, które wczytaliśmy.
     liczbaUtworow: liczbaZPlaylisty(p),
+    // Okładka na kafelek E1 (design.md sekcja 6). `GET /me/playlists` idzie bez
+    // parametru `fields`, więc `images` już jest w odpowiedzi — nie trzeba
+    // dodatkowego zapytania ani nowego uprawnienia.
+    okladka: okladkaPlaylisty(p),
     mozliwaEdycja: p.owner?.id === uzytkownik.id || p.collaborative === true,
     wersja: p.snapshot_id ?? null,
     rodzaj: 'playlista',

@@ -110,6 +110,19 @@ body { color-scheme: dark; }
   margin-bottom: var(--space-3);
 }
 
+/* Okładka ze Spotify wypełnia kwadrat kafelka (design.md sekcja 6).
+   `object-fit: cover` nie przycina okładek playlist, bo Spotify oddaje je jako
+   kwadraty; chroni za to układ, gdyby kiedyś przyszła grafika o innych
+   proporcjach (design.md sekcja 11: okładki bez przycinania i nakładek).
+   Zaokrąglenie dziedziczy po kwadracie, żeby trzymać jedną wartość. */
+.karta__okladka-obraz {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
 /* Cudza playlista obserwowana, której nie da się sprawdzić (A2). */
 .karta--cudza .karta__okladka { filter: grayscale(1); }
 
@@ -128,6 +141,16 @@ body { color-scheme: dark; }
   font-size: var(--text-meta);
   color: var(--color-text-subdued);
   margin: 0;
+}
+
+/* Liczba niedostępnych utworów pod liczbą wszystkich (karta F02 punkt 2,
+   DEC-23). Kolor ten sam, co etykieta „Niedostępny” na E2 i E3 (design.md
+   sekcja 6), ale o znaczeniu mówi sama treść wiersza — informacja nie zależy
+   od koloru (specyfikacja, sekcja 9). */
+.karta__opis--niedostepne {
+  color: var(--color-negative);
+  font-weight: 700;
+  margin-top: var(--space-1);
 }
 
 /* --- Komunikat w treści (design.md sekcja 13) --- */
