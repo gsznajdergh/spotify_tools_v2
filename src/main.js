@@ -10,6 +10,9 @@
  * jedną. Po karcie F06 „Zapisz” naprawdę zapisuje: wybrana wersja staje na
  * pozycjach niedostępnego utworu, ekran wraca tam, skąd przyszedł użytkownik,
  * z komunikatem o sukcesie, a licznik maleje o liczbę zamienionych pozycji.
+ * Po karcie F07 na E4 działa odsłuch: ▶ przy wersji odtwarza ją we wbudowanym
+ * odtwarzaczu Spotify na dole strony, ■ zatrzymuje, a zejście z E4 zatrzymuje
+ * odtwarzanie. Odsłuch nie zmienia wyboru i nic nie zapisuje (N1).
  *
  * Tryb atrapy (zmienna VITE_TRYB_ATRAPY=tak) podstawia atrapę Spotify pod
  * `fetch` i nie wychodzi z przeglądarki: zamiast przejścia na stronę Spotify
@@ -45,6 +48,15 @@ import {
   wczytajWszystko,
 } from './spotify/playlisty.js';
 import { licznikNiedostepnych } from './spotify/dostepnosc.js';
+import {
+  czyOdsluchMozliwy,
+  czySilnikPodstawiony,
+  odtworzWersje,
+  stanOdsluchu,
+  ustawSilnikOdsluchu,
+  zapomnijOdsluch,
+  zatrzymajOdsluch,
+} from './spotify/odtwarzacz.js';
 import { szukajZamiennikow } from './spotify/szukanie.js';
 import {
   BladNiedokonczonejZamiany,
@@ -181,6 +193,11 @@ export function opiszBlad(powod) {
 /** Wybiera widok na podstawie adresu z „#”. */
 export async function narysuj(element, adres = '#logowanie') {
   const trasa = adres.split('/')[0] || '#logowanie';
+
+  // Każde wyjście z E4 zatrzymuje odsłuch — „Zapisz” (wraca na E2/E3),
+  // „Anuluj” i ścieżka nawigacji chodzą tą samą drogą, przez zmianę adresu
+  // (karta F07 punkt 5, F07-KA4). Pasek z ramką schodzi wtedy ze strony.
+  if (trasa !== '#zamiennik') await zatrzymajOdsluch({ usunPasek: true });
 
   if (!czyZalogowany()) {
     element.innerHTML = widokE0({
@@ -349,6 +366,7 @@ function rysujE4(element, { playlista, numer, skad }) {
     zapisywanie: stanE4.zapisywanie,
     bladZapisu: stanE4.bladZapisu,
     konto: kontoWSesji(),
+    odsluch: stanOdsluchu(),
   });
 }
 
@@ -370,7 +388,11 @@ async function pokazZamiennik(element, czesci) {
 
   const klucz = `${idPlaylisty}/${numer}`;
   if (stanE4.klucz !== klucz) {
+    // Inna pozycja to inny ekran z punktu widzenia użytkownika, więc odsłuch
+    // poprzedniej wersji milknie (karta F07 punkt 5). Pasek zostaje: zaraz
+    // będzie czym grać wersje nowej pozycji.
     zapomnijStanE4();
+    await zatrzymajOdsluch();
     stanE4.klucz = klucz;
     stanE4.utwor = pozycjaPlaylisty(playlista, numer)?.utwor ?? null;
   }
@@ -437,16 +459,73 @@ async function szukajWersji(element, ekran) {
 export function wybierzWersje(element, klucz) {
   if (!klucz) return;
   stanE4.wybrana = klucz;
-  const czesci = (window?.location?.hash || '').split('/');
-  rysujE4(element, {
-    playlista: znajdzPlayliste(czesci[1]),
-    numer: Number.isFinite(Number(czesci[2])) ? Number(czesci[2]) : null,
-    skad: czesci[3] === 'e3' ? 'e3' : 'e2',
-  });
+  rysujE4(element, ekranZTrasy(biezacaTrasa()));
   // Po odrysowaniu pole radio jest nowe — zaznaczenie wraca z `checked`,
   // ale fokus trzeba przenieść z powrotem, żeby klawiatura nie uciekła
   // na początek strony.
   element.querySelector?.(`[data-akcja="wybierz-wersje"][data-wersja="${klucz}"]`)?.focus();
+}
+
+/**
+ * Bieżący adres z „#”.
+ *
+ * `window` sprawdzamy przez `typeof`, bo dla NIEZADEKLAROWANEJ nazwy samo
+ * `window?.location` rzuca `ReferenceError` — optional chaining tego nie
+ * ratuje. W testach `window` nie istnieje, a te funkcje mają tam działać.
+ */
+function biezacaTrasa() {
+  if (typeof window === 'undefined') return '';
+  return window.location?.hash || '';
+}
+
+/** Rozbiera adres `#zamiennik/<id>/<numer>/<skad>` na dane dla widoku E4. */
+function ekranZTrasy(trasa) {
+  const czesci = String(trasa ?? '').split('/');
+  const surowyNumer = Number(czesci[2]);
+  return {
+    playlista: znajdzPlayliste(czesci[1]),
+    numer: Number.isFinite(surowyNumer) ? surowyNumer : null,
+    skad: czesci[3] === 'e3' ? 'e3' : 'e2',
+  };
+}
+
+// ---------------------------------------------------------------------------
+// E4 — odsłuch wersji (karta F07)
+// ---------------------------------------------------------------------------
+
+/**
+ * ▶ przy wersji: odtwarza ją we wbudowanym odtwarzaczu Spotify (karta F07,
+ * punkty 2–3).
+ *
+ * Jednocześnie gra jedna wersja — ramka jest jedna, więc ▶ przy innej wersji
+ * zabiera poprzednią samo. Przy szybkich kliknięciach wygrywa ostatnie:
+ * moduł odtwarzacza ustawia stan przed wysłaniem polecenia, a ekran rysujemy
+ * z tego stanu (karta F07, „Przypadki brzegowe”).
+ *
+ * Wybór wersji zostaje nietknięty: odsłuch niczego nie wybiera i niczego nie
+ * zapisuje (karta F07 punkt 4, N1).
+ */
+export async function odsluchajWersje(element, adresWersji) {
+  if (!adresWersji) return;
+
+  // Bez Premium przyciski są nieaktywne (A14, F07-KA3); to zabezpieczenie na
+  // wypadek wywołania z klawiatury albo z adresu.
+  if (!czyOdsluchMozliwy(kontoWSesji())) return;
+
+  try {
+    await odtworzWersje(adresWersji, { konto: kontoWSesji() });
+  } catch {
+    // Komunikat dla wiersza trzyma moduł odtwarzacza (F07-KA5). Aplikacja nie
+    // ponawia sama, a reszta E4 działa dalej.
+  }
+
+  rysujE4(element, ekranZTrasy(biezacaTrasa()));
+}
+
+/** ■ w wierszu: zatrzymuje odsłuch, nie ruszając wyboru ani paska. */
+export async function zatrzymajOdsluchWersji(element) {
+  await zatrzymajOdsluch();
+  rysujE4(element, ekranZTrasy(biezacaTrasa()));
 }
 
 // ---------------------------------------------------------------------------
@@ -617,6 +696,12 @@ async function wlaczTrybAtrapy() {
   // Import dynamiczny: w zwykłym wydaniu atrapa nie wchodzi do głównej paczki.
   const { wlaczAtrape } = await import('./atrapa/fetch.js');
   atrapaUchwyt = wlaczAtrape({ uzytkownik: kontoAtrapy });
+
+  // Odsłuch też idzie na atrapę: w trybie atrapy nie ładujemy cudzego skryptu
+  // ani nie pokazujemy ramki (karta F07, „Ochrona danych”). O tym, czy ▶ jest
+  // aktywne, decyduje i tak rodzaj konta z `GET /me` (A14).
+  const { utworzAtrapeOdtwarzacza } = await import('./atrapa/odtwarzacz.js');
+  if (!czySilnikPodstawiony()) ustawSilnikOdsluchu(utworzAtrapeOdtwarzacza({ premium: true }));
   // Atrapa nie zna prawdziwego identyfikatora aplikacji ani sekretu —
   // to tylko wartość, żeby adres logowania dał się złożyć.
   ustawKonfiguracje({ idKlienta: 'atrapa-identyfikator', adresPowrotu: adresPowrotu() });
@@ -679,9 +764,10 @@ async function kliknieto(element, cel) {
     stanLogowaniaNaEkranie.blad = null;
     stanLogowaniaNaEkranie.ponownie = false;
     // Po wylogowaniu nie zostaje nic z poprzedniego konta — także playlisty,
-    // licznik i wybrana wersja na E4 (N6, A10).
+    // licznik, wybrana wersja na E4 i trwający odsłuch (N6, A10).
     zapomnijStanE1();
     zapomnijStanE4();
+    await zatrzymajOdsluch({ usunPasek: true });
     sukcesPoZapisie = null;
     ustawTrase('#logowanie');
     await narysuj(element, '#logowanie');
@@ -700,6 +786,16 @@ async function kliknieto(element, cel) {
     const { playlista, numer, skad } = cel.dataset;
     if (!playlista || !numer) return;
     await idzDo(element, `#zamiennik/${playlista}/${numer}/${skad === 'e3' ? 'e3' : 'e2'}`);
+    return;
+  }
+
+  if (akcja === 'odsluchaj') {
+    await odsluchajWersje(element, cel.dataset.wersja);
+    return;
+  }
+
+  if (akcja === 'zatrzymaj-odsluch') {
+    await zatrzymajOdsluchWersji(element);
     return;
   }
 

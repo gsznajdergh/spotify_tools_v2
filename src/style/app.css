@@ -675,7 +675,10 @@ a.sciezka__poziom:focus-visible {
 
 .wersja {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) minmax(96px, auto);
+  /* Kolumny: pole radio, opis wersji, ▶, stan odsłuchu, link atrybucji.
+     Trzy ostatnie są `auto`, więc gdy wersja nie ma adresu do odtworzenia
+     albo nic nie gra, kolumna nie zajmuje miejsca (karta F07). */
+  grid-template-columns: 24px minmax(0, 1fr) auto auto minmax(96px, auto);
   align-items: center;
   gap: var(--space-4);
   min-height: 56px;
@@ -738,6 +741,86 @@ a.sciezka__poziom:focus-visible {
 
 .wersja__spotify:hover { border-color: var(--color-text); }
 
+/* --- Odsłuch wersji (karta F07) -----------------------------------------
+   Przycisk NIE jest zielony, choć design.md sekcja 6 opisuje Play w akcencie:
+   zasada 2 z sekcji 1 rezerwuje zieleń dla jednego głównego działania na
+   ekranie, a na E4 jest nim „Zapisz”. Grająca wersja wyróżnia się białym
+   wypełnieniem i napisem „Odtwarzanie…”, nie kolorem marki. */
+.przycisk-odsluch {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: var(--text-body);
+  color: var(--color-text);
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background var(--ease-fast), border-color var(--ease-fast);
+}
+
+.przycisk-odsluch:hover {
+  background: var(--color-surface-3);
+  border-color: var(--color-text);
+}
+
+.przycisk-odsluch:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+
+/* Grająca wersja: ■ na białym tle, czarna ikona. */
+.przycisk-odsluch--gra {
+  background: var(--color-text);
+  border-color: var(--color-text);
+  color: var(--color-on-accent);
+}
+
+/* Bez Premium: ikona w border-strong, bez hovera (design.md, sekcja 13). */
+.przycisk-odsluch[disabled] {
+  color: var(--color-border-strong);
+  border-color: var(--color-border);
+  cursor: not-allowed;
+}
+
+.przycisk-odsluch[disabled]:hover {
+  background: transparent;
+  border-color: var(--color-border);
+}
+
+.wersja__stan {
+  font-size: var(--text-meta);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+/* Błąd odtwarzania dotyczy jednej wersji, więc stoi w jej wierszu
+   (F07-KA5) — inaczej niż komunikaty ekranu z design.md sekcja 13. */
+.wersja__blad {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-meta);
+  color: var(--color-negative);
+}
+
+/* --- Pasek z wbudowanym odtwarzaczem Spotify (karta F07, D33f) ----------
+   Pasek żyje w `body`, a nie w `#aplikacja`: ekrany rysują się przez
+   `innerHTML`, więc inaczej każde odrysowanie E4 przerwałoby odtwarzanie. */
+.odtwarzacz-pasek {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 20;
+  min-height: 80px;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-bg-outer);
+  border-top: 1px solid var(--color-border);
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Gdy pasek jest na stronie, treść dostaje miejsce, żeby stopka z atrybucją
+   nie schowała się pod nim. */
+body:has(#odtwarzacz-pasek) .aplikacja { padding-bottom: 104px; }
+
 .akcje-ekranu {
   display: flex;
   gap: var(--space-3);
@@ -774,8 +857,9 @@ a.sciezka__poziom:focus-visible {
   .wiersz-nd { grid-template-columns: minmax(0, 1fr) minmax(96px, auto); }
   .wiersz-nd__playlista { grid-column: 1 / -1; }
   .wiersz-nd--naglowek { display: none; }
-  .wersja { grid-template-columns: 24px minmax(0, 1fr); }
+  .wersja { grid-template-columns: 24px minmax(0, 1fr) auto; }
   .wersja__opis { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .wersja__stan { grid-column: 2; }
   .wersja__spotify { grid-column: 2; justify-self: start; }
 }
 

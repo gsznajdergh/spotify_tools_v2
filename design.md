@@ -351,3 +351,17 @@ Jeden komponent w trzech wariantach, wyświetlany w treści ekranu (nie jako toa
 - Komunikat w treści, wariant informacja, nad listą wersji.
 - Przyciski ▶ przy wersjach nieaktywne: ikona w `border-strong` (`#7c7c7c`), bez hovera, `aria-disabled="true"`, `aria-describedby` wskazuje na komunikat.
 - Album i rok przy każdej wersji pozostają w pełni czytelne (`small`, `text-secondary`), bo bez odsłuchu są głównym sposobem rozróżnienia wersji.
+
+### Przycisk odsłuchu i stan odtwarzania w wierszu wersji (E4, dodane 28.11.2026)
+- Przycisk ▶ w wierszu wersji: koło 40px, przezroczyste tło, obramowanie 1px `border-default`-mocniejsze (`#7c7c7c`), ikona biała 16px. Hover: tło `surface-mid`, obramowanie białe. Fokus: 2px białe obramowanie, offset 2px.
+- **Przycisk NIE jest zielony**, mimo że sekcja 6 opisuje Play w akcencie: zasada 2 z sekcji 1 rezerwuje zieleń dla jednego głównego działania na ekranie, a na E4 jest nim „Zapisz”. Odstępstwo świadome, zapisane tutaj, żeby nie wracało jako błąd.
+- Grająca wersja: przycisk pokazuje ■ na białym tle z czarną ikoną, a w wierszu staje tekst „Odtwarzanie…” (16/400 `text-base`, `role="status"`). Jednocześnie gra jedna wersja, więc ten stan jest na ekranie najwyżej raz.
+- Błąd odtwarzania dotyczy jednej wersji, więc stoi **w jej wierszu**: tekst 14/400 `text-negative`, `role="alert"`, w nowym rzędzie siatki pod opisem wersji. To wyjątek od „Komunikatu w treści” wyżej, wymuszony przez kryterium F07-KA5 („wiersz pokazuje…”).
+- Nazwa dostępna przycisku zawiera tytuł i wykonawcę („Odtwórz: [tytuł] — [wykonawca]”), bo na liście stoi do pięciu wersji tego samego utworu.
+
+### Pasek z wbudowanym odtwarzaczem Spotify (E4, dodane 28.11.2026)
+- Przyklejony do dołu okna (`position: fixed`), pełna szerokość, wysokość co najmniej 80px — mieści się w zakresie 72–90px z sekcji 7.
+- Tło `bg-outer` (`#000`), górna krawędź 1px `border-default`, cień `shadow-elevated`. Czarne tło jest też wymogiem wytycznych Spotify dla zielonego znaku, więc pasek i stopka z atrybucją trzymają ten sam kolor.
+- Treść paska rysuje Spotify (ramka), nie aplikacja: aplikacja nie dokłada własnych kontrolek ani własnego opisu utworu.
+- Gdy pasek jest na stronie, treść dostaje `padding-bottom: 104px`, żeby stopka z atrybucją nie schowała się pod nim.
+- Pasek pojawia się przy pierwszym ▶ i schodzi przy zejściu z E4. Żyje poza kontenerem aplikacji, bo ekrany rysują się przez `innerHTML` i każde odrysowanie E4 przerwałoby odtwarzanie.

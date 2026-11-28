@@ -19,7 +19,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 | F04 | Lista utworów niedostępnych | — | scalona z F03 (DEC-5) | — |
 | F05 | Wyszukiwanie zamienników | MVP-1 | gotowa | do sprawdzenia na prawdziwym koncie (punkt kontrolny: widać wersje, nic się nie zmienia) |
 | F06 | Zapis zamiany na playliście | MVP-1 | gotowa | Faza C 28.11.2026: PASS po trzech turach — `docs/weryfikacja/F06.md`; zamiana na prawdziwym koncie dopiero po bramce danych |
-| F07 | Odsłuch w aplikacji przed wyborem | MVP-2 | do zrobienia | — |
+| F07 | Odsłuch w aplikacji przed wyborem | MVP-2 | gotowa | do sprawdzenia na prawdziwym koncie Premium (F07-KA7: dźwięk, cały utwór czy fragment, muzyka na innym urządzeniu) |
 | F08 | Publikacja i dostęp dla kilku osób | MVP-2 | do zrobienia | — |
 | F09 | Polubione utwory | MVP-2 | do zrobienia | [uzupełnia: Faza C — docs/weryfikacja/F09.md] |
 
@@ -92,7 +92,7 @@ npm run dev
 
 Otwórz **http://127.0.0.1:5173/**. Ten dokładny adres jest wymagany: Spotify nie przyjmuje już adresu `localhost`, a adres powrotu w panelu Spotify musi się zgadzać co do znaku. W trybie atrapy zobaczysz ekran logowania z dodatkowym wyborem konta fikcyjnego (Użytkownik A / Użytkownik B) — ten wybór jest tylko w trybie atrapy. Po kliknięciu „Zaloguj przez Spotify” aplikacja nie wychodzi do Spotify, tylko loguje się na fikcyjnym koncie i pokazuje ekran „Playlisty”: dla Użytkownika A 6 kafelków (Poranek, Trening, Wieczór, Podróże, Skupienie i jedna cudza obserwowana z dopiskiem „Playlista innej osoby — nie można jej sprawdzić”), dla Użytkownika B 2 kafelki. U góry widać nazwę konta i przycisk „Wyloguj”.
 
-Poza trybem atrapy kliknięcie „Zaloguj przez Spotify” prowadzi na stronę Spotify z listą uprawnień. Aplikacja prosi o pięć: odczyt playlist prywatnych i współtworzonych, zmianę playlist prywatnych i publicznych oraz odczyt kraju i rodzaju konta. O e-mail nie prosi nigdy. Uprawnienia do Polubionych utworów dochodzą w karcie F09, a odtwarzanie w F07 — po tych kartach trzeba się raz wylogować i zalogować ponownie, bo Spotify nadaje uprawnienia tylko przy logowaniu.
+Poza trybem atrapy kliknięcie „Zaloguj przez Spotify” prowadzi na stronę Spotify z listą uprawnień. Aplikacja prosi o pięć: odczyt playlist prywatnych i współtworzonych, zmianę playlist prywatnych i publicznych oraz odczyt kraju i rodzaju konta. O e-mail nie prosi nigdy. Karta F07 nie dołożyła żadnego uprawnienia — odsłuch gra wbudowanym odtwarzaczem Spotify, który nie korzysta z tokenu aplikacji. Uprawnienia do Polubionych utworów dochodzą w karcie F09; po tej karcie trzeba się raz wylogować i zalogować ponownie, bo Spotify nadaje uprawnienia tylko przy logowaniu.
 
 **4. Uruchom testy** — jednym poleceniem:
 
@@ -114,7 +114,11 @@ Testy korzystają wyłącznie z atrapy Spotify. Każde wywołanie sieci poza atr
 
 **Co widać po karcie F06:** „Zapisz” naprawdę zmienia playlistę. Przycisk pokazuje w tym czasie „Zapisywanie…”, a po potwierdzeniu przez Spotify wracasz na ekran, z którego przyszedłeś, z komunikatem „Zapisano. Utwór został zastąpiony.”; licznik niedostępnych maleje, a wiersz znika z listy. Na danych demonstracyjnych zamiana pozycji 12 na „Poranku” zmienia licznik z 12 na 11, a zamiana powtórzonego utworu na „Podróżach” — z 12 na 10, bo obejmuje obie jego pozycje. Gdy Spotify odrzuci dodanie nowej wersji, playlista zostaje bez zmian, komunikat staje nad przyciskami, a wybrana wersja pozostaje zaznaczona. Gdy dodanie przejdzie, ale nie uda się usunąć starego utworu, aplikacja mówi to wprost — na playliście stoją wtedy obie wersje i komunikat podaje numer pozycji do sprawdzenia w Spotify. Gdy playlista zmieniła się w Spotify od wczytania, aplikacja nic nie zapisuje i prosi o sprawdzenie, czy utwór nadal stoi na tej pozycji.
 
-**Co jeszcze nie działa:** odsłuch wersji w aplikacji (F07), Polubione utwory (F09) i publikacja dla kilku osób (F08).
+**Co widać po karcie F07:** przy każdej wersji na ekranie „Wybierz zamiennik” jest przycisk ▶. Kliknięcie odtwarza tę wersję we wbudowanym odtwarzaczu Spotify na dole strony, a wiersz pokazuje „Odtwarzanie…” i przycisk zatrzymania. Gra zawsze jedna wersja: ▶ przy innej przenosi odtwarzanie. Wyjście z ekranu — „Zapisz”, „Anuluj” albo ścieżka nawigacji — zatrzymuje odtwarzanie. Odsłuch niczego nie wybiera i nic nie zapisuje.
+
+Dwie rzeczy warto wiedzieć. Odtwarzacz gra **cały utwór tylko wtedy, gdy jesteś zalogowany na konto Premium w tej samej przeglądarce**; w przeciwnym razie Spotify oddaje fragment około 30 sekund, a aplikacja nie ma na to wpływu i nie potrafi tego sprawdzić. Jeśli Twoje konto nie jest kontem Premium, przyciski ▶ są nieaktywne i nad listą stoi informacja o tym — wybór wersji i „Zapisz” działają normalnie, a album i rok przy każdej wersji pozwalają je rozróżnić bez odsłuchu.
+
+**Co jeszcze nie działa:** Polubione utwory (F09) i publikacja dla kilku osób (F08).
 
 ## Dokumentacja
 - Brief, prototyp i testy prototypu: docs/brief.md, prototyp/prototyp_v4.html, docs/wnioski-z-testow.md

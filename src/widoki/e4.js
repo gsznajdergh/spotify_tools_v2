@@ -32,7 +32,14 @@
  * Sam zapis robi `src/spotify/zamiana.js`; widok tylko pokazuje jego stan.
  * Bez kliknięcia „Zapisz” nie dzieje się nic (N1).
  *
- * Czego tu nie ma: odsłuchu (F07) i informacji dla Polubionych (F09).
+ * Karta F07 dokłada odsłuch: przy każdej wersji stoi ▶, a wiersz grającej
+ * wersji pokazuje „Odtwarzanie…” i ■. Bez konta Premium przyciski są
+ * nieaktywne, a nad listą stoi informacja o Premium (A14, design.md sekcja 13).
+ * Samo odtwarzanie robi wbudowany odtwarzacz Spotify w ramce na dole strony —
+ * widok go nie rysuje, bo ramka musi przeżyć odrysowanie ekranu
+ * (`src/spotify/odtwarzacz.js`). Odsłuch nie zmienia wyboru i nic nie zapisuje (N1).
+ *
+ * Czego tu nie ma: informacji dla Polubionych (F09).
  *
  * Widok zwraca HTML jako tekst i nie dotyka DOM — testy nie potrzebują
  * przeglądarki.
@@ -98,6 +105,20 @@ export const KOMUNIKAT_PLAYLISTA_ZMIENIONA = 'Playlista zmieniła się w między
 /** Wejście adresem na E4 cudzej playlisty: nie ma czego zapisywać (N5). */
 export const KOMUNIKAT_CUDZA_PLAYLISTA = 'Playlista innej osoby — nie można jej zmienić';
 
+/** Brak Premium: ▶ nieaktywne, informacja nad listą (karta F07 punkt 6, A14). */
+export const KOMUNIKAT_BRAK_PREMIUM = 'Odsłuch w aplikacji wymaga konta Spotify Premium.';
+
+/** Odtwarzacz nie zagrał (F07-KA5). Aplikacja nie ponawia sama. */
+export const KOMUNIKAT_BLEDU_ODSLUCHU = 'Nie udało się odtworzyć. Spróbuj ponownie.';
+
+/** Napisy przycisku odsłuchu i stanu wiersza (karta F07 punkty 1–3). */
+export const ETYKIETA_ODTWORZ = 'Odtwórz';
+export const ETYKIETA_ZATRZYMAJ = 'Zatrzymaj';
+export const ETYKIETA_ODTWARZANIE = 'Odtwarzanie…';
+
+/** Identyfikator informacji o Premium — wiążemy ją z nieaktywnymi ▶. */
+const ID_INFORMACJI_PREMIUM = 'informacja-premium';
+
 /**
  * @param {object} opcje
  * @param {object|null} opcje.playlista — playlista, z której przyszła pozycja
@@ -112,6 +133,8 @@ export const KOMUNIKAT_CUDZA_PLAYLISTA = 'Playlista innej osoby — nie można j
  * @param {boolean} opcje.zapisywanie — czy zapis właśnie trwa (karta F06)
  * @param {{komunikat: string, wariant?: string}|null} opcje.bladZapisu — nieudany zapis
  * @param {object|null} opcje.konto
+ * @param {{adresUtworu: string|null, odtwarza: boolean, blad: object|null}} opcje.odsluch
+ *   — stan odsłuchu z `src/spotify/odtwarzacz.js` (karta F07)
  */
 export function widokE4({
   playlista = null,
@@ -126,6 +149,7 @@ export function widokE4({
   zapisywanie = false,
   bladZapisu = null,
   konto = null,
+  odsluch = null,
 } = {}) {
   const powrot = adresPowrotu({ playlista, skad });
 
@@ -159,7 +183,11 @@ export function widokE4({
     skad,
     tresc: `
       <p class="zastepujesz">${opisZastepowanego({ utwor, playlista, numer })}</p>
-      ${tresc({ wersje, tryb, szukanie, blad, wybrana, powrot, zapisywanie, bladZapisu })}`,
+      ${tresc({
+    wersje, tryb, szukanie, blad, wybrana, powrot, zapisywanie, bladZapisu,
+    premium: konto?.premium === true,
+    odsluch: odsluch ?? { adresUtworu: null, odtwarza: false, blad: null },
+  })}`,
   });
 }
 
@@ -203,7 +231,10 @@ function ekran({ konto, playlista, skad, tresc: trescEkranu }) {
   `;
 }
 
-function tresc({ wersje, tryb, szukanie, blad, wybrana, powrot, zapisywanie = false, bladZapisu = null }) {
+function tresc({
+  wersje, tryb, szukanie, blad, wybrana, powrot, zapisywanie = false, bladZapisu = null,
+  premium = false, odsluch = { adresUtworu: null, odtwarza: false, blad: null },
+}) {
   if (szukanie) {
     return `
       ${komunikat('informacja', KOMUNIKAT_SZUKAM, 'status')}
@@ -232,6 +263,13 @@ function tresc({ wersje, tryb, szukanie, blad, wybrana, powrot, zapisywanie = fa
     ? komunikat('ostrzezenie', KOMUNIKAT_INNI_WYKONAWCY, 'status')
     : '';
 
+  // Informacja o Premium stoi NAD listą wersji (design.md sekcja 13,
+  // „Informacja »Odsłuch wymaga konta Premium«”). Reszta E4 — wybór, „Zapisz”,
+  // album i rok przy każdej wersji — działa normalnie (A13, A14, F07-KA3).
+  const informacjaPremium = premium
+    ? ''
+    : komunikat('informacja', KOMUNIKAT_BRAK_PREMIUM, 'status', null, ID_INFORMACJI_PREMIUM);
+
   const wybranaIstnieje = wersje.some((w) => kluczWersji(w) === wybrana);
 
   // Komunikat nieudanego zapisu stoi NAD przyciskami i POD listą wersji
@@ -251,7 +289,8 @@ function tresc({ wersje, tryb, szukanie, blad, wybrana, powrot, zapisywanie = fa
 
   return `
       ${ostrzezenie}
-      ${listaWersji(wersje, wybrana)}
+      ${informacjaPremium}
+      ${listaWersji(wersje, wybrana, { premium, odsluch })}
       ${komunikatZapisu}
       ${przyciski({
         powrot,
@@ -267,8 +306,10 @@ export function kluczWersji(wersja) {
   return wersja?.adres ?? wersja?.id ?? null;
 }
 
-function listaWersji(wersje, wybrana) {
-  const wiersze = wersje.map((wersja, nr) => wierszWersji(wersja, nr, wybrana)).join('\n');
+function listaWersji(wersje, wybrana, { premium = false, odsluch = {} } = {}) {
+  const wiersze = wersje
+    .map((wersja, nr) => wierszWersji(wersja, nr, wybrana, { premium, odsluch }))
+    .join('\n');
   return `
       <fieldset class="lista-wersji">
         <legend class="lista-wersji__legenda">Dostępne wersje (${wersje.length})</legend>
@@ -282,7 +323,7 @@ function listaWersji(wersje, wybrana) {
  * Album, rok i wykonawca są wyraźnie widoczne przy każdej wersji — także
  * w trybie awaryjnym, gdzie łatwo o inny utwór o tym samym tytule (A13, R5).
  */
-function wierszWersji(wersja, nr, wybrana) {
+function wierszWersji(wersja, nr, wybrana, { premium = false, odsluch = {} } = {}) {
   const klucz = kluczWersji(wersja);
   const id = `wersja-${nr + 1}`;
   const tytul = tekst(wersja.tytul ?? '');
@@ -300,8 +341,12 @@ function wierszWersji(wersja, nr, wybrana) {
              aria-label="${ETYKIETA_SPOTIFY}: ${tytul} — ${wykonawca}">${ETYKIETA_SPOTIFY}</a>`
     : '';
 
+  const adresOdsluchu = wersja.adres ?? null;
+  const graTaWersja = Boolean(odsluch?.odtwarza) && odsluch?.adresUtworu === adresOdsluchu && adresOdsluchu !== null;
+  const bladTejWersji = odsluch?.blad?.adresUtworu === adresOdsluchu && adresOdsluchu !== null;
+
   return `
-        <div class="wersja${zaznaczona ? ' wersja--wybrana' : ''}">
+        <div class="wersja${zaznaczona ? ' wersja--wybrana' : ''}${graTaWersja ? ' wersja--gra' : ''}">
           <input type="radio" class="wersja__wybor" name="wersja" id="${id}"
                  data-akcja="wybierz-wersje" data-wersja="${tekst(klucz ?? '')}"
                  value="${tekst(klucz ?? '')}"${zaznaczona ? ' checked' : ''} />
@@ -311,8 +356,42 @@ function wierszWersji(wersja, nr, wybrana) {
             <span class="wersja__album">${album}</span>
             <span class="wersja__rok">${rok}</span>
           </label>
+          ${przyciskOdsluchu({
+    adresOdsluchu, tytul, wykonawca, premium, graTaWersja,
+  })}
+          ${graTaWersja ? `<span class="wersja__stan" role="status">${ETYKIETA_ODTWARZANIE}</span>` : ''}
           ${link}
+          ${bladTejWersji ? `<p class="wersja__blad" role="alert">${KOMUNIKAT_BLEDU_ODSLUCHU}</p>` : ''}
         </div>`;
+}
+
+/**
+ * Przycisk odsłuchu w wierszu wersji (karta F07, punkty 1–3).
+ *
+ * Grająca wersja ma ■ i zatrzymuje odsłuch; pozostałe mają ▶. Bez Premium
+ * przycisk jest nieaktywny i `aria-describedby` wiąże go z informacją nad
+ * listą, żeby czytnik ekranu powiedział, dlaczego (design.md sekcja 13).
+ * `aria-disabled` stoi obok `disabled`, bo czytniki pomijają elementy
+ * wyłączone samym `disabled` — tak samo jak przy „Zapisz” w karcie F06.
+ *
+ * Nazwa dostępna zawiera tytuł i wykonawcę, bo na liście jest do pięciu
+ * wersji tego samego utworu i samo „Odtwórz” nie pozwoliłoby ich odróżnić.
+ */
+function przyciskOdsluchu({ adresOdsluchu, tytul, wykonawca, premium, graTaWersja }) {
+  if (!adresOdsluchu) return '';
+
+  const etykieta = graTaWersja ? ETYKIETA_ZATRZYMAJ : ETYKIETA_ODTWORZ;
+  const stan = premium
+    ? ''
+    : ` disabled aria-disabled="true" aria-describedby="${ID_INFORMACJI_PREMIUM}"`;
+
+  return `
+          <button type="button" class="przycisk-odsluch${graTaWersja ? ' przycisk-odsluch--gra' : ''}"
+                  data-akcja="${graTaWersja ? 'zatrzymaj-odsluch' : 'odsluchaj'}"
+                  data-wersja="${tekst(adresOdsluchu)}"
+                  aria-label="${etykieta}: ${tytul} — ${wykonawca}"${stan}>
+            <span aria-hidden="true">${graTaWersja ? '■' : '▶'}</span>
+          </button>`;
 }
 
 /**
@@ -357,7 +436,7 @@ function przyciski({ powrot, etykietaPowrotu, zapisMozliwy, pokazZapisz, zapisyw
  *   ponownie”: `'odswiez'` powtarza wyszukiwanie, `'zapisz-zamiane'` powtarza
  *   zapis. `true` zostaje przy wyszukiwaniu, dla starszych wywołań.
  */
-function komunikat(wariant, tresc, rola, ponowienieAkcja = null) {
+function komunikat(wariant, tresc, rola, ponowienieAkcja = null, identyfikator = null) {
   const ikony = { informacja: 'i', ostrzezenie: '!', blad: '!' };
   const akcja = ponowienieAkcja === true ? 'odswiez' : ponowienieAkcja;
   const ponowienie = akcja
@@ -368,7 +447,7 @@ function komunikat(wariant, tresc, rola, ponowienieAkcja = null) {
     : '';
 
   return `
-      <div class="komunikat komunikat--${wariant}" role="${rola}">
+      <div class="komunikat komunikat--${wariant}"${identyfikator ? ` id="${identyfikator}"` : ''} role="${rola}">
         <span class="komunikat__ikona" aria-hidden="true">${ikony[wariant] ?? 'i'}</span>
         <p class="komunikat__tresc">${tekst(tresc)}</p>
         ${ponowienie}

@@ -105,7 +105,7 @@ Zalogowany użytkownik; aplikacja zna go tylko w czasie sesji.
 | kraj konta | potrzebny do ustalenia, czy utwór jest dostępny dla tego użytkownika | wybór z listy krajów | tak | PL | osobowe | Spotify | tylko aplikacja w sesji |
 | konto Premium | czy pokazać odsłuch w aplikacji (DEC-7) | tak/nie | tak | tak | osobowe | Spotify | tylko aplikacja w sesji |
 
-Adres e-mail, data urodzenia i inne dane konta **nie są pobierane**, chyba że odtwarzanie w aplikacji wymaga uprawnienia obejmującego e-mail (do sprawdzenia w Fazie A, R8). Wtedy e-mail nie jest odczytywany, wyświetlany ani zapisywany przez aplikację (minimalizacja, sekcja 7).
+Adres e-mail, data urodzenia i inne dane konta **nie są pobierane**. Zastrzeżenie z R8 („chyba że odtwarzanie wymaga uprawnienia obejmującego e-mail”) jest nieaktualne od 28.11.2026: Faza A pokazała, że `streaming` nie wiąże się z e-mailem (plan 2.7), a karta F07 nie prosi nawet o `streaming` (plan D33f). Żadne uprawnienie aplikacji nie obejmuje e-maila.
 
 ### Playlista
 Playlista należąca do użytkownika albo przez niego obserwowana. „Polubione utwory” to w Spotify biblioteka, a nie playlista; aplikacja pokazuje je jak playlistę (DEC-15) z różnicami z A17–A19: rodzaj „polubione”, zawsze możliwa edycja, kolejność według daty polubienia (najnowsze na górze), bez pola „wersja”.
@@ -163,7 +163,9 @@ Do 5 dostępnych utworów spełniających regułę z A1 i A3, wyliczonych przy w
 - kraj konta → ustalenie dostępności utworów → tylko aplikacja → jw.;
 - nazwy playlist i lista utworów → główna funkcja → użytkownik → jw.
 
-**Uprawnienia do konta Spotify:** aplikacja prosi tylko o te uprawnienia, których potrzebuje: odczyt playlist (także prywatnych i współtworzonych), zmiana playlist, odczyt i zmiana Polubionych utworów (DEC-15) oraz — dla odsłuchu (DEC-7) — odtwarzanie w przeglądarce i odczyt rodzaju konta (Premium). Nie prosi o historię słuchania ani o inne części biblioteki (albumy, podcasty, obserwowani wykonawcy). Dokładne nazwy uprawnień i to, czy odtwarzanie wymaga dodatkowych (np. e-maila) — Faza A (R8).
+**Uprawnienia do konta Spotify:** aplikacja prosi tylko o te uprawnienia, których potrzebuje: odczyt playlist (także prywatnych i współtworzonych), zmiana playlist, odczyt i zmiana Polubionych utworów (DEC-15) oraz odczyt rodzaju konta (Premium), potrzebny dla odsłuchu (DEC-7). Nie prosi o historię słuchania ani o inne części biblioteki (albumy, podcasty, obserwowani wykonawcy). Dokładne nazwy uprawnień ustaliła Faza A (R8, plan 2.13).
+
+**Zmiana z 28.11.2026 (za zgodą właściciela, plan D33f).** O uprawnienie do **odtwarzania w przeglądarce** (`streaming`) aplikacja **nie prosi wcale**. Karta F07 odtwarza wbudowanym odtwarzaczem Spotify w ramce, który nie korzysta z tokenu aplikacji — gra na sesji Spotify, którą użytkownik ma w swojej przeglądarce. Skutek dla tej sekcji: lista uprawnień jest o jedno krótsza, a pytanie z R8 o uprawnienie obejmujące e-mail nie powstaje. Cena, którą właściciel przyjął: cały utwór gra tylko przy zalogowanym koncie Premium w tej samej przeglądarce, inaczej Spotify oddaje fragment około 30 sekund, a aplikacja nie potrafi sprawdzić, który tryb dostał użytkownik.
 
 **Usługi zewnętrzne przetwarzające dane:**
 - Spotify → konto, playlisty, zmiany playlist, odtwarzanie → do sprawdzenia w aktualnych warunkach dla deweloperów: tryb deweloperski, limit użytkowników, zasady przechowywania danych z API, wytyczne dotyczące marki i atrybucji;
