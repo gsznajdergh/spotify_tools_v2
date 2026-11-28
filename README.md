@@ -20,7 +20,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 | F05 | Wyszukiwanie zamienników | MVP-1 | gotowa | do sprawdzenia na prawdziwym koncie (punkt kontrolny: widać wersje, nic się nie zmienia) |
 | F06 | Zapis zamiany na playliście | MVP-1 | gotowa | Faza C 28.11.2026: PASS po trzech turach — `docs/weryfikacja/F06.md`; zamiana na prawdziwym koncie dopiero po bramce danych |
 | F07 | Odsłuch w aplikacji przed wyborem | MVP-2 | gotowa (druga wersja, wg prototypu v5) | do sprawdzenia na prawdziwym koncie Premium (F07-KA7: dźwięk, pauza, ±10 s, suwak, muzyka na innym urządzeniu); wymaga jednorazowego ponownego logowania |
-| F08 | Publikacja i dostęp dla kilku osób | MVP-2 | gotowa (hosting: Railway) | F08-KA3 i KA4 testami; KA1, KA2, KA5, KA6 do sprawdzenia ręcznie pod publicznym adresem |
+| F08 | Publikacja i dostęp dla kilku osób | MVP-2 | gotowa (hosting: Railway) | KA3 i KA4 testami; KA1 i KA5 sprawdzone pod publicznym adresem 28.11.2026; KA2 i KA6 (znajomi) po bramce prawdziwych danych |
 | F09 | Polubione utwory | MVP-2 | gotowa | pierwszy krok na prawdziwym koncie (kształt odpowiedzi `GET /me/tracks` i `/me/library`) i Faza C jeszcze przed nami; wymaga jednorazowego ponownego logowania |
 
 ## Zmiany względem specyfikacji
