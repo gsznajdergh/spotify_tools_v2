@@ -37,16 +37,29 @@ export const ADRES_LOGOWANIA = 'https://accounts.spotify.com/authorize';
 export const ADRES_POWROTU_DOMYSLNY = 'http://127.0.0.1:5173/';
 
 /**
- * Uprawnienia, o które prosi F01 (docs/plan.md, D17; specyfikacja sekcja 7).
+ * Uprawnienia, o które prosi aplikacja (docs/plan.md, D17; specyfikacja sekcja 7).
  * Ani jednego nadmiarowego: `user-library-read` i `user-library-modify`
- * dochodzą w F09, `streaming` w F07. O `user-read-email` nie prosimy nigdy.
+ * dochodzą w F09.
+ *
+ * Karta F07 dokłada trzy — odsłuch idzie przez Web Playback SDK (plan D36f):
+ * - `streaming` — odtwarzanie w przeglądarce przez SDK;
+ * - `user-modify-playback-state` — polecenie „odtwórz ten utwór na tym
+ *   urządzeniu” (`PUT /me/player/play`); dokumentacja Spotify wymaga go
+ *   dla tego wywołania;
+ * - `user-read-email` — SDK odrzuca token bez niego (`authentication_error`,
+ *   sprawdzone na prawdziwym koncie 28.11.2026, plan D39f). Aplikacja e-maila
+ *   NIE odczytuje: `pobierzKonto` bierze z `GET /me` tylko identyfikator,
+ *   nazwę, kraj i rodzaj konta (test F01 „bez e-maila”).
  */
+export const UPRAWNIENIA_ODSLUCHU = ['streaming', 'user-modify-playback-state', 'user-read-email'];
+
 export const UPRAWNIENIA = [
   'playlist-read-private',
   'playlist-read-collaborative',
   'playlist-modify-private',
   'playlist-modify-public',
   'user-read-private',
+  ...UPRAWNIENIA_ODSLUCHU,
 ];
 
 /** Klucze w pamięci karty. Wspólny przedrostek, żeby wylogowanie nic nie pominęło. */
@@ -57,6 +70,10 @@ const KLUCZE = {
   token: `${PRZEDROSTEK}token`,
   odnawianie: `${PRZEDROSTEK}odnawianie`,
   wazneDo: `${PRZEDROSTEK}wazne-do`,
+  // Uprawnienia, które Spotify faktycznie przyznało (pole `scope` odpowiedzi
+  // tokenu). Sesja sprzed karty F07 nie ma tu `streaming` — wtedy E4 prosi
+  // o ponowne logowanie (karta F07 punkt 6).
+  uprawnienia: `${PRZEDROSTEK}uprawnienia`,
 };
 
 // ---------------------------------------------------------------------------
@@ -201,6 +218,35 @@ export function czyZalogowany() {
   return typeof token === 'string' && token.length > 0;
 }
 
+/** Czy Spotify przyznało tej sesji dane uprawnienie (np. `streaming`). */
+export function czyMaUprawnienie(nazwa) {
+  const przyznane = srodowisko.magazyn.getItem(KLUCZE.uprawnienia) ?? '';
+  return przyznane.split(' ').includes(nazwa);
+}
+
+/** Czy sesja ma wszystkie uprawnienia potrzebne do odsłuchu (karta F07). */
+export function czyMaUprawnieniaOdsluchu() {
+  return UPRAWNIENIA_ODSLUCHU.every(czyMaUprawnienie);
+}
+
+/**
+ * Token dostępu dla Web Playback SDK (karta F07).
+ *
+ * SDK sam prosi o token, gdy go potrzebuje, i oddaje go tylko serwerom
+ * Spotify (plan 2.7, N3). Przeterminowany token najpierw odnawiamy — tak
+ * jak robi to warstwa zapytań przy kodzie 401.
+ */
+export async function tokenDlaOdtwarzacza() {
+  if (czyTokenPrzeterminowany()) {
+    try {
+      return await odnowToken();
+    } catch {
+      return null;
+    }
+  }
+  return srodowisko.magazyn.getItem(KLUCZE.token);
+}
+
 /** Czy token jest już po dacie ważności (zapas 30 s na samo zapytanie). */
 export function czyTokenPrzeterminowany() {
   const wazneDo = Number(srodowisko.magazyn.getItem(KLUCZE.wazneDo) ?? 0);
@@ -216,6 +262,8 @@ function zapiszToken(odpowiedz) {
   if (odpowiedz.refresh_token) magazyn.setItem(KLUCZE.odnawianie, odpowiedz.refresh_token);
   const sekundy = Number(odpowiedz.expires_in ?? 0);
   if (sekundy > 0) magazyn.setItem(KLUCZE.wazneDo, String(Date.now() + sekundy * 1000));
+  // Przy odnawianiu Spotify może pominąć `scope` — wtedy zostają poprzednie.
+  if (typeof odpowiedz.scope === 'string') magazyn.setItem(KLUCZE.uprawnienia, odpowiedz.scope);
   ustawToken(odpowiedz.access_token);
   ustawOdnawianie(odnowToken);
 }

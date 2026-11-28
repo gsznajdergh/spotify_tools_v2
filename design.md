@@ -352,16 +352,22 @@ Jeden komponent w trzech wariantach, wyświetlany w treści ekranu (nie jako toa
 - Przyciski ▶ przy wersjach nieaktywne: ikona w `border-strong` (`#7c7c7c`), bez hovera, `aria-disabled="true"`, `aria-describedby` wskazuje na komunikat.
 - Album i rok przy każdej wersji pozostają w pełni czytelne (`small`, `text-secondary`), bo bez odsłuchu są głównym sposobem rozróżnienia wersji.
 
-### Przycisk odsłuchu i stan odtwarzania w wierszu wersji (E4, dodane 28.11.2026)
-- Przycisk ▶ w wierszu wersji: koło 40px, przezroczyste tło, obramowanie 1px `border-default`-mocniejsze (`#7c7c7c`), ikona biała 16px. Hover: tło `surface-mid`, obramowanie białe. Fokus: 2px białe obramowanie, offset 2px.
-- **Przycisk NIE jest zielony**, mimo że sekcja 6 opisuje Play w akcencie: zasada 2 z sekcji 1 rezerwuje zieleń dla jednego głównego działania na ekranie, a na E4 jest nim „Zapisz”. Odstępstwo świadome, zapisane tutaj, żeby nie wracało jako błąd.
-- Grająca wersja: przycisk pokazuje ■ na białym tle z czarną ikoną, a w wierszu staje tekst „Odtwarzanie…” (16/400 `text-base`, `role="status"`). Jednocześnie gra jedna wersja, więc ten stan jest na ekranie najwyżej raz.
-- Błąd odtwarzania dotyczy jednej wersji, więc stoi **w jej wierszu**: tekst 14/400 `text-negative`, `role="alert"`, w nowym rzędzie siatki pod opisem wersji. To wyjątek od „Komunikatu w treści” wyżej, wymuszony przez kryterium F07-KA5 („wiersz pokazuje…”).
-- Nazwa dostępna przycisku zawiera tytuł i wykonawcę („Odtwórz: [tytuł] — [wykonawca]”), bo na liście stoi do pięciu wersji tego samego utworu.
+### Wiersz wersji na E4 (wg prototypu v5, 28.11.2026)
+Wzór: `prototyp/prototyp_v5.html` (zakładka „Wybierz zamiennik”) i `prototyp/s1.png`.
+- Kolumny: ▶ (44px) | tytuł 16/400 `text-base` nad wykonawcą 14/400 `text-subdued` | album 16/400 `text-subdued` | rok 14px | stan (min. 150px). Wysokość min. 56px, zaokrąglenie 8px, hover `surface-2`.
+- Cały wiersz wybiera wersję. Wybrany: tło `surface-3` i **zielona ramka 2px** (`inset 0 0 0 2px accent`), w kolumnie stanu „✓ Wybrano” 14/700 w akcencie. Wybór innego wiersza przenosi ramkę. Pod spodem pole `radio` schowane wizualnie — fokus z klawiatury pokazuje biała obwódka 2px całego wiersza.
+- Kolumna stanu, od najważniejszego: błąd odtwarzania (`negative`, `role="alert"`) › „Wstrzymano” › „Odtwarzanie…” (14/700 w akcencie) › „✓ Wybrano”.
+- ▶: koło 44px, tło `surface-3`, ikona biała. Grająca albo wstrzymana wersja: **zielone koło** z czarną ikoną (pauza, gdy gra; ▶, gdy wstrzymana). Nazwa dostępna: „Odsłuchaj / Pauza / Wznów: [tytuł], [album]”.
+- Bez Premium albo bez uprawnień: ikona w `border-strong`, tło `surface-2`, bez hovera, `aria-disabled`, `aria-describedby` na informację nad listą.
+- Bez linku „PLAY ON SPOTIFY” (plan D37f). Atrybucją E4 jest logo w stopce.
+- Telefon (<720px): ▶ | tytuł z wykonawcą | rok, stan w drugim rzędzie, album schowany.
 
-### Pasek z wbudowanym odtwarzaczem Spotify (E4, dodane 28.11.2026)
-- Przyklejony do dołu okna (`position: fixed`), pełna szerokość, wysokość co najmniej 80px — mieści się w zakresie 72–90px z sekcji 7.
-- Tło `bg-outer` (`#000`), górna krawędź 1px `border-default`, cień `shadow-elevated`. Czarne tło jest też wymogiem wytycznych Spotify dla zielonego znaku, więc pasek i stopka z atrybucją trzymają ten sam kolor.
-- Treść paska rysuje Spotify (ramka), nie aplikacja: aplikacja nie dokłada własnych kontrolek ani własnego opisu utworu.
-- Gdy pasek jest na stronie, treść dostaje `padding-bottom: 104px`, żeby stopka z atrybucją nie schowała się pod nim.
-- Pasek pojawia się przy pierwszym ▶ i schodzi przy zejściu z E4. Żyje poza kontenerem aplikacji, bo ekrany rysują się przez `innerHTML` i każde odrysowanie E4 przerwałoby odtwarzanie.
+### Informacja „zaloguj się ponownie” (E4)
+- Komunikat w treści, wariant informacja, nad listą wersji, z przyciskiem drugorzędnym „Zaloguj ponownie”. Pokazuje się, gdy konto ma Premium, ale sesja nie ma uprawnień do odtwarzania (zalogowana przed kartą F07).
+
+### Pasek odtwarzacza (E4, wg prototypu v5)
+- Przyklejony do dołu okna, pełna szerokość, min. 88px, tło `bg-base` (`#121212`), górna krawędź 1px `rgba(255,255,255,.1)`. Trzy kolumny 1 : 2 : 1.
+- Lewa: tytuł i „wykonawca · album · rok”, oba 14px (prototyp ma 12px; tu obowiązuje „nic poniżej 14 px” z sekcji 3), z wielokropkiem.
+- Środek: ⟲10 i 10⟳ (przezroczyste, 14/700 `text-subdued`, hover biały), między nimi pauza/wznów — białe koło 44px z czarną ikoną. Pod spodem suwak z czasem po obu stronach (`m:ss`, cyfry tabelaryczne). Suwak: tor 4px `border`, wypełnienie białe; hover i fokus — wypełnienie w akcencie i biała kropka 12px. Przewijanie nieaktywne (40% krycia), dopóki dźwięk nie ruszy.
+- Prawa: „Nieoficjalne narzędzie, niezwiązane ze Spotify” 14px `text-subdued` i ■ (koło 44px, przezroczyste, hover biały) — zatrzymuje i zamyka pasek.
+- Treść ekranu dostaje `padding-bottom: 128px` (telefon: 180px), żeby „Zapisz” i stopka nie schowały się pod paskiem. Telefon: dwa rzędy (opis + ■, pod spodem sterowanie), dopisek schowany.

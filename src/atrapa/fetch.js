@@ -30,6 +30,23 @@ export const DOMENY_SPOTIFY = [
 const API = 'api.spotify.com';
 const KONTA_SPOTIFY = 'accounts.spotify.com';
 
+/**
+ * Uprawnienia, które atrapa wpisuje w odpowiedź tokenu — ten sam zestaw,
+ * o który prosi aplikacja (`UPRAWNIENIA` w `src/spotify/logowanie.js`).
+ * Lista jest przepisana, a nie importowana, żeby atrapa nie zależała od kodu,
+ * który sprawdza.
+ */
+const UPRAWNIENIA_ATRAPY = [
+  'playlist-read-private',
+  'playlist-read-collaborative',
+  'playlist-modify-private',
+  'playlist-modify-public',
+  'user-read-private',
+  'streaming',
+  'user-modify-playback-state',
+  'user-read-email',
+].join(' ');
+
 /** Nazwy scenariuszy błędów, które atrapa umie zasymulować (karta F00, punkt 3). */
 export const SCENARIUSZE = [
   'odmowa-uprawnien',
@@ -102,6 +119,8 @@ export function wlaczAtrape({ uzytkownik = 'uzytkownik-a', dane = daneStartowe()
     /** Czy którekolwiek zapytanie przyszło bez tokenu. */
     bezTokenu: [],
     scenariusze: [],
+    /** Uprawnienia w odpowiedzi tokenu; `null` = komplet (`UPRAWNIENIA_ATRAPY`). */
+    uprawnienia: null,
 
     /** Uzbraja scenariusz błędu. `razy: 1` = tylko następne zapytanie. */
     scenariusz(nazwa, { razy = Infinity, sciezka = null, playlista = null } = {}) {
@@ -214,7 +233,11 @@ export function wlaczAtrape({ uzytkownik = 'uzytkownik-a', dane = daneStartowe()
           refresh_token: 'atrapa-token-odnawiania',
           token_type: 'Bearer',
           expires_in: 3600,
-          scope: 'playlist-read-private',
+          // Atrapa przyznaje komplet uprawnień, o które prosi aplikacja —
+          // inaczej E4 w trybie atrapy zawsze prosiłby o ponowne logowanie
+          // (karta F07). Brak uprawnienia odsłuchu testy ustawiają osobno
+          // przez `atrapa.uprawnienia`.
+          scope: atrapa.uprawnienia ?? UPRAWNIENIA_ATRAPY,
         });
       }
       if (sciezka === '/authorize') {

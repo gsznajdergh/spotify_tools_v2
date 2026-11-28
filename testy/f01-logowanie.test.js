@@ -98,20 +98,24 @@ describe('F01 · adres logowania i uprawnienia (docs/plan.md D1, D17)', () => {
     const poproszone = (adres.searchParams.get('scope') ?? '').split(' ').filter(Boolean);
 
     expect(poproszone.sort()).toEqual([...UPRAWNIENIA].sort());
-    expect(poproszone).toHaveLength(5);
+    // 5 z F01 + 3 z karty F07 (`streaming`, `user-modify-playback-state`,
+    // `user-read-email`). Zmiana zapowiedziana w D17 („`streaming` w F07”);
+    // drugie wymaga `PUT /me/player/play` (D36f), trzecie — SDK (D39f,
+    // decyzja właściciela 28.11.2026). Że e-mail nie trafia do danych konta,
+    // pilnuje test „bez e-maila” niżej.
+    expect(poproszone).toHaveLength(8);
   });
 
-  it('nie prosi o e-mail, bibliotekę ani odtwarzanie (te dochodzą w F07 i F09)', async () => {
+  it('nie prosi o bibliotekę ani inne uprawnienia do odtwarzania (biblioteka dochodzi w F09)', async () => {
     const scope = new URL(await przygotujLogowanie()).searchParams.get('scope') ?? '';
 
+    // `streaming`, `user-modify-playback-state` i `user-read-email` wyszły
+    // z tej listy w karcie F07 (D36f, D39f). Reszta zostaje zakazana.
     for (const nadmiarowe of [
-      'user-read-email',
       'user-library-read',
       'user-library-modify',
-      'streaming',
       'user-read-recently-played',
       'user-top-read',
-      'user-modify-playback-state',
       'user-read-playback-state',
     ]) {
       expect(scope).not.toContain(nadmiarowe);

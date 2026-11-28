@@ -10,9 +10,10 @@
  * jedną. Po karcie F06 „Zapisz” naprawdę zapisuje: wybrana wersja staje na
  * pozycjach niedostępnego utworu, ekran wraca tam, skąd przyszedł użytkownik,
  * z komunikatem o sukcesie, a licznik maleje o liczbę zamienionych pozycji.
- * Po karcie F07 na E4 działa odsłuch: ▶ przy wersji odtwarza ją we wbudowanym
- * odtwarzaczu Spotify na dole strony, ■ zatrzymuje, a zejście z E4 zatrzymuje
- * odtwarzanie. Odsłuch nie zmienia wyboru i nic nie zapisuje (N1).
+ * Po karcie F07 na E4 działa odsłuch jak w prototypie v5: ▶ przy wersji gra ją
+ * przez Web Playback SDK, a pasek na dole ekranu daje pauzę, przewijanie
+ * o ±10 s i suwakiem oraz ■. Zejście z E4 zatrzymuje odtwarzanie. Odsłuch nie
+ * zmienia wyboru i nic nie zapisuje (N1).
  *
  * Tryb atrapy (zmienna VITE_TRYB_ATRAPY=tak) podstawia atrapę Spotify pod
  * `fetch` i nie wychodzi z przeglądarki: zamiast przejścia na stronę Spotify
@@ -27,6 +28,7 @@ import {
   BladSesji,
   BladSpotify,
   BladZmienionejPlaylisty,
+  zapytaj,
 } from './spotify/zapytania.js';
 import {
   czyZalogowany,
@@ -40,6 +42,8 @@ import {
   zalogujPrzezSpotify,
   przygotujLogowanie,
   adresPowrotu,
+  czyMaUprawnieniaOdsluchu,
+  tokenDlaOdtwarzacza,
 } from './spotify/logowanie.js';
 import {
   czyTrwaWczytywanie,
@@ -49,12 +53,21 @@ import {
 } from './spotify/playlisty.js';
 import { licznikNiedostepnych } from './spotify/dostepnosc.js';
 import {
+  SKOK_PRZEWIJANIA_MS,
   czyOdsluchMozliwy,
   czySilnikPodstawiony,
+  odswiezPozycje,
   odtworzWersje,
+  przelaczPauze,
+  przewinDo,
+  przewinO,
+  silnikNaAtrapie,
+  silnikSdk,
   stanOdsluchu,
+  ustawFabrykeSilnika,
   ustawSilnikOdsluchu,
-  zapomnijOdsluch,
+  ustawSluchaczaOdsluchu,
+  zacznijPrzewijanie,
   zatrzymajOdsluch,
 } from './spotify/odtwarzacz.js';
 import { szukajZamiennikow } from './spotify/szukanie.js';
@@ -75,6 +88,7 @@ import {
   KOMUNIKAT_BLEDU_SZUKANIA,
   KOMUNIKAT_BLEDU_ZAPISU,
   KOMUNIKAT_PLAYLISTA_ZMIENIONA,
+  formatCzasu,
   kluczWersji,
   widokE4,
 } from './widoki/e4.js';
@@ -196,8 +210,8 @@ export async function narysuj(element, adres = '#logowanie') {
 
   // Każde wyjście z E4 zatrzymuje odsłuch — „Zapisz” (wraca na E2/E3),
   // „Anuluj” i ścieżka nawigacji chodzą tą samą drogą, przez zmianę adresu
-  // (karta F07 punkt 5, F07-KA4). Pasek z ramką schodzi wtedy ze strony.
-  if (trasa !== '#zamiennik') await zatrzymajOdsluch({ usunPasek: true });
+  // (karta F07 punkt 5, F07-KA4). Pasek odtwarzacza znika razem z E4.
+  if (trasa !== '#zamiennik') await zatrzymajOdsluch();
 
   if (!czyZalogowany()) {
     element.innerHTML = widokE0({
@@ -367,6 +381,7 @@ function rysujE4(element, { playlista, numer, skad }) {
     bladZapisu: stanE4.bladZapisu,
     konto: kontoWSesji(),
     odsluch: stanOdsluchu(),
+    uprawnieniaOdsluchu: czyMaUprawnieniaOdsluchu(),
   });
 }
 
@@ -508,12 +523,17 @@ function ekranZTrasy(trasa) {
 export async function odsluchajWersje(element, adresWersji) {
   if (!adresWersji) return;
 
-  // Bez Premium przyciski są nieaktywne (A14, F07-KA3); to zabezpieczenie na
-  // wypadek wywołania z klawiatury albo z adresu.
-  if (!czyOdsluchMozliwy(kontoWSesji())) return;
+  // Bez Premium albo bez uprawnień przyciski są nieaktywne (A14, F07-KA3);
+  // to zabezpieczenie na wypadek wywołania z klawiatury albo z adresu.
+  if (!czyOdsluchMozliwy(kontoWSesji()) || !czyMaUprawnieniaOdsluchu()) return;
 
+  const wersja = stanE4.wersje.find((w) => w.adres === adresWersji);
   try {
-    await odtworzWersje(adresWersji, { konto: kontoWSesji() });
+    await odtworzWersje(adresWersji, {
+      konto: kontoWSesji(),
+      uprawnienia: true,
+      dlugoscMs: wersja?.czasMs ?? 0,
+    });
   } catch {
     // Komunikat dla wiersza trzyma moduł odtwarzacza (F07-KA5). Aplikacja nie
     // ponawia sama, a reszta E4 działa dalej.
@@ -522,10 +542,42 @@ export async function odsluchajWersje(element, adresWersji) {
   rysujE4(element, ekranZTrasy(biezacaTrasa()));
 }
 
-/** ■ w wierszu: zatrzymuje odsłuch, nie ruszając wyboru ani paska. */
-export async function zatrzymajOdsluchWersji(element) {
-  await zatrzymajOdsluch();
+/**
+ * Sterowanie z paska odtwarzacza (prototyp v5): pauza i wznowienie, ⟲10,
+ * 10⟳ i ■. Po każdym poleceniu odrysowujemy E4 z nowego stanu.
+ */
+export async function sterujOdsluchem(element, polecenie, wartosc = null) {
+  try {
+    if (polecenie === 'przelacz-pauze') await przelaczPauze();
+    else if (polecenie === 'przewin-wstecz') await przewinO(-SKOK_PRZEWIJANIA_MS);
+    else if (polecenie === 'przewin-naprzod') await przewinO(SKOK_PRZEWIJANIA_MS);
+    else if (polecenie === 'przewin-do') await przewinDo(Number(wartosc) * 1000);
+    else if (polecenie === 'zamknij-odtwarzacz') await zatrzymajOdsluch();
+  } catch {
+    // Błąd odtwarzacza ląduje w stanie wiersza (F07-KA5).
+  }
   rysujE4(element, ekranZTrasy(biezacaTrasa()));
+}
+
+/**
+ * Odświeża sam pasek: suwak i czasy, bez przerysowania ekranu.
+ *
+ * Wołane co pół sekundy, gdy gra, i w trakcie przeciągania suwaka. Pełne
+ * odrysowanie zgubiłoby przeciągany suwak i fokus z klawiatury.
+ */
+export function odswiezPasek(element, stan = stanOdsluchu()) {
+  const suwak = element.querySelector?.('#odtwarzacz-suwak');
+  if (!suwak) return;
+  const dlugosc = Math.max(1, Math.round((stan.dlugoscMs || 0) / 1000));
+  const pozycja = Math.min(dlugosc, Math.floor((stan.pozycjaMs || 0) / 1000));
+  suwak.max = String(dlugosc);
+  if (!stan.przewijanie) suwak.value = String(pozycja);
+  suwak.style?.setProperty?.('--pct', `${(100 * pozycja) / dlugosc}%`);
+  suwak.setAttribute?.('aria-valuetext', `${formatCzasu(pozycja * 1000)} z ${formatCzasu(dlugosc * 1000)}`);
+  const biezacy = element.querySelector?.('#odtwarzacz-pozycja');
+  if (biezacy) biezacy.textContent = formatCzasu(pozycja * 1000);
+  const calosc = element.querySelector?.('#odtwarzacz-dlugosc');
+  if (calosc) calosc.textContent = formatCzasu(dlugosc * 1000);
 }
 
 // ---------------------------------------------------------------------------
@@ -701,7 +753,7 @@ async function wlaczTrybAtrapy() {
   // ani nie pokazujemy ramki (karta F07, „Ochrona danych”). O tym, czy ▶ jest
   // aktywne, decyduje i tak rodzaj konta z `GET /me` (A14).
   const { utworzAtrapeOdtwarzacza } = await import('./atrapa/odtwarzacz.js');
-  if (!czySilnikPodstawiony()) ustawSilnikOdsluchu(utworzAtrapeOdtwarzacza({ premium: true }));
+  if (!czySilnikPodstawiony()) ustawSilnikOdsluchu(silnikNaAtrapie(utworzAtrapeOdtwarzacza({ premium: true })));
   // Atrapa nie zna prawdziwego identyfikatora aplikacji ani sekretu —
   // to tylko wartość, żeby adres logowania dał się złożyć.
   ustawKonfiguracje({ idKlienta: 'atrapa-identyfikator', adresPowrotu: adresPowrotu() });
@@ -746,7 +798,12 @@ async function obsluzPowrot(element, adresWejsciowy = undefined) {
   return wynik;
 }
 
-async function kliknieto(element, cel) {
+/**
+ * Obsługa kliknięcia w element z `data-akcja`. Eksportowana dla testów, żeby
+ * sprawdzały tę samą drogę co przeglądarka (karta F07: kliknięcie w wiersz
+ * wybiera wersję, a ▶ niczego nie wybiera).
+ */
+export async function kliknieto(element, cel) {
   const akcja = cel?.dataset?.akcja;
   if (!akcja) return;
 
@@ -767,7 +824,8 @@ async function kliknieto(element, cel) {
     // licznik, wybrana wersja na E4 i trwający odsłuch (N6, A10).
     zapomnijStanE1();
     zapomnijStanE4();
-    await zatrzymajOdsluch({ usunPasek: true });
+    // Odłączamy też urządzenie SDK: zostałoby z tokenem poprzedniego konta.
+    await zatrzymajOdsluch({ rozlacz: true });
     sukcesPoZapisie = null;
     ustawTrase('#logowanie');
     await narysuj(element, '#logowanie');
@@ -794,8 +852,16 @@ async function kliknieto(element, cel) {
     return;
   }
 
-  if (akcja === 'zatrzymaj-odsluch') {
-    await zatrzymajOdsluchWersji(element);
+  if (['przelacz-pauze', 'przewin-wstecz', 'przewin-naprzod', 'zamknij-odtwarzacz'].includes(akcja)) {
+    await sterujOdsluchem(element, akcja);
+    return;
+  }
+
+  // Kliknięcie w wiersz wersji wybiera ją (prototyp v5). Samo pole radio
+  // obsługuje zdarzenie `change`, więc tu tylko kliknięcia obok niego.
+  if (akcja === 'wybierz-wiersz') {
+    if (stanE4.zapisywanie) return;
+    wybierzWersje(element, cel.dataset.wersja);
     return;
   }
 
@@ -816,13 +882,49 @@ async function kliknieto(element, cel) {
   }
 }
 
+/**
+ * Zwykłe wydanie: odsłuch przez Web Playback SDK (karta F07, plan D36f).
+ * Silnik powstaje przy pierwszym ▶. Polecenie „odtwórz na tym urządzeniu”
+ * idzie przez warstwę zapytań, czyli z tym samym tokenem i odnawianiem.
+ */
+function podlaczOdtwarzaczSdk() {
+  ustawFabrykeSilnika(() => silnikSdk({
+    dajToken: tokenDlaOdtwarzacza,
+    odtworzNaUrzadzeniu: (idUrzadzenia, adresUtworu) => zapytaj('/me/player/play', {
+      metoda: 'PUT',
+      parametry: { device_id: idUrzadzenia },
+      cialo: { uris: [adresUtworu] },
+    }),
+  }));
+}
+
 export async function start() {
   const element = document.querySelector('#aplikacja');
   if (!element) return;
 
   if (trybAtrapy()) await wlaczTrybAtrapy();
+  else podlaczOdtwarzaczSdk();
 
   przywrocSesje();
+
+  // Zdarzenia odtwarzacza spoza kliknięć (dźwięk ruszył, koniec utworu,
+  // pauza z innego urządzenia, błąd SDK) odrysowują E4.
+  ustawSluchaczaOdsluchu(() => {
+    if ((window.location.hash || '').startsWith('#zamiennik')) {
+      rysujE4(element, ekranZTrasy(biezacaTrasa()));
+    }
+  });
+  // Pozycja na pasku co pół sekundy (prototyp v5).
+  setInterval(async () => {
+    const stan = await odswiezPozycje();
+    if (stan) odswiezPasek(element, stan);
+  }, 500);
+
+  // Suwak: przeciąganie tylko przesuwa podgląd czasu, przewinięcie po puszczeniu.
+  element.addEventListener('input', (zdarzenie) => {
+    if (zdarzenie.target?.dataset?.akcja !== 'przewin-suwakiem') return;
+    odswiezPasek(element, zacznijPrzewijanie(Number(zdarzenie.target.value) * 1000));
+  });
 
   element.addEventListener('click', (zdarzenie) => {
     const cel = zdarzenie.target.closest('[data-akcja]');
@@ -840,6 +942,10 @@ export async function start() {
     // i odrysowujemy ekran, żeby „Zapisz” stał się aktywny.
     if (zdarzenie.target?.dataset?.akcja === 'wybierz-wersje') {
       wybierzWersje(element, zdarzenie.target.value);
+      return;
+    }
+    if (zdarzenie.target?.dataset?.akcja === 'przewin-suwakiem') {
+      sterujOdsluchem(element, 'przewin-do', zdarzenie.target.value);
     }
   });
 

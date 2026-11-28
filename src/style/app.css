@@ -673,153 +673,298 @@ a.sciezka__poziom:focus-visible {
   color: var(--color-text-subdued);
 }
 
+/* Wiersz wersji — układ z prototypu v5 (s1.png, karta F07):
+   ▶ | tytuł nad wykonawcą | album | rok | stan. */
 .wersja {
   display: grid;
-  /* Kolumny: pole radio, opis wersji, ▶, stan odsłuchu, link atrybucji.
-     Trzy ostatnie są `auto`, więc gdy wersja nie ma adresu do odtworzenia
-     albo nic nie gra, kolumna nie zajmuje miejsca (karta F07). */
-  grid-template-columns: 24px minmax(0, 1fr) auto auto minmax(96px, auto);
+  grid-template-columns: 44px minmax(0, 1.3fr) minmax(0, 1.4fr) 56px minmax(150px, auto);
   align-items: center;
   gap: var(--space-4);
   min-height: 56px;
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-md);
+  cursor: pointer;
 }
 
 .wersja:hover { background: var(--color-surface-2); }
 
-/* Wybrana wersja jest widoczna nie tylko kolorem: lewa krawędź w akcencie
-   (specyfikacja, sekcja 9 — informacja nie zależy od samego koloru). */
+/* Wybrana wersja: zielona ramka 2 px i „✓ Wybrano” (prototyp v5, P2).
+   Informacja nie zależy od samego koloru — jest też napis w kolumnie stanu
+   (specyfikacja, sekcja 9). */
 .wersja--wybrana {
-  background: var(--color-surface-2);
-  box-shadow: inset 3px 0 0 var(--color-accent);
+  background: var(--color-surface-3);
+  box-shadow: inset 0 0 0 2px var(--color-accent);
 }
 
-.wersja__wybor { width: 20px; height: 20px; accent-color: var(--color-accent); margin: 0; }
+/* Fokus z klawiatury trafia w schowane pole radio; widać go na wierszu. */
+.wersja:has(.wersja__wybor:focus-visible) {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
 
-.wersja__wybor:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+.wizualnie-ukryte {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 
-/* Cała etykieta jest klikalna — kliknięcie w tytuł zaznacza wersję. */
 .wersja__opis {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 56px;
-  align-items: center;
-  gap: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   cursor: pointer;
 }
 
-.wersja__tytul { color: var(--color-text); }
-
-/* Album, rok i wykonawca są wyraźnie widoczne przy każdej wersji (A13, R5). */
-.wersja__wykonawca,
-.wersja__album,
-.wersja__rok {
-  color: var(--color-text-subdued);
-  font-size: var(--text-meta);
+.wersja__tytul {
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.wersja__rok { font-variant-numeric: tabular-nums; }
-
-/* Link atrybucji (F05-KA6). Etykieta po angielsku z wytycznych Spotify. */
-.wersja__spotify {
-  justify-self: end;
+.wersja__wykonawca,
+.wersja__album,
+.wersja__rok {
   font-size: var(--text-meta);
-  font-weight: 700;
-  letter-spacing: .04em;
-  color: var(--color-text);
-  text-decoration: none;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
-  padding: var(--space-1) var(--space-3);
-  min-height: 36px;
-  display: inline-flex;
-  align-items: center;
+  color: var(--color-text-subdued);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.wersja__spotify:hover { border-color: var(--color-text); }
+.wersja__album { font-size: var(--text-body); }
+.wersja__rok { font-variant-numeric: tabular-nums; }
 
-/* --- Odsłuch wersji (karta F07) -----------------------------------------
-   Przycisk NIE jest zielony, choć design.md sekcja 6 opisuje Play w akcencie:
-   zasada 2 z sekcji 1 rezerwuje zieleń dla jednego głównego działania na
-   ekranie, a na E4 jest nim „Zapisz”. Grająca wersja wyróżnia się białym
-   wypełnieniem i napisem „Odtwarzanie…”, nie kolorem marki. */
+.wersja__stan {
+  font-size: var(--text-meta);
+  white-space: normal;
+}
+
+.wersja__stan--odsluch { color: var(--color-accent); font-weight: 700; }
+.wersja__stan--wybrana { color: var(--color-accent); font-weight: 700; }
+.wersja__stan--blad { color: var(--color-negative); }
+
+/* --- ▶ w wierszu (prototyp v5): koło 44 px, odsłuch na zielono ---------- */
 .przycisk-odsluch {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
-  font-size: var(--text-body);
   color: var(--color-text);
-  background: transparent;
-  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-3);
+  border: 0;
   border-radius: var(--radius-pill);
   cursor: pointer;
-  transition: background var(--ease-fast), border-color var(--ease-fast);
+  transition: background var(--ease-fast), transform var(--ease-fast);
 }
 
-.przycisk-odsluch:hover {
-  background: var(--color-surface-3);
-  border-color: var(--color-text);
-}
-
+.przycisk-odsluch:hover { background: var(--color-surface-1); transform: scale(1.04); }
 .przycisk-odsluch:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
 
-/* Grająca wersja: ■ na białym tle, czarna ikona. */
-.przycisk-odsluch--gra {
-  background: var(--color-text);
-  border-color: var(--color-text);
+.przycisk-odsluch--gra,
+.przycisk-odsluch--gra:hover {
+  background: var(--color-accent);
   color: var(--color-on-accent);
 }
 
-/* Bez Premium: ikona w border-strong, bez hovera (design.md, sekcja 13). */
-.przycisk-odsluch[disabled] {
-  color: var(--color-border-strong);
-  border-color: var(--color-border);
-  cursor: not-allowed;
-}
-
+/* Bez Premium albo bez uprawnień: ikona w border-strong, bez hovera
+   (design.md, sekcja 13). */
+.przycisk-odsluch[disabled],
 .przycisk-odsluch[disabled]:hover {
-  background: transparent;
-  border-color: var(--color-border);
+  color: var(--color-border-strong);
+  background: var(--color-surface-2);
+  cursor: not-allowed;
+  transform: none;
 }
 
-.wersja__stan {
+.przycisk-odsluch--brak { background: transparent; cursor: default; }
+
+/* --- Pasek odtwarzacza (prototyp v5, „wariant B”) ----------------------- */
+.odtwarzacz {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 10;
+  min-height: 88px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-areas: "info ster bok";
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-bg);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.odtwarzacz__info { grid-area: info; display: flex; flex-direction: column; min-width: 0; }
+.odtwarzacz__tytul,
+.odtwarzacz__meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.odtwarzacz__tytul { font-size: var(--text-meta); color: var(--color-text); }
+.odtwarzacz__meta { font-size: var(--text-meta); color: var(--color-text-subdued); }
+
+.odtwarzacz__sterowanie {
+  grid-area: ster;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.odtwarzacz__przyciski { display: flex; align-items: center; gap: var(--space-4); }
+
+.odtwarzacz__skok {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  font: inherit;
   font-size: var(--text-meta);
-  color: var(--color-text);
+  font-weight: 700;
+  color: var(--color-text-subdued);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.odtwarzacz__skok:hover { color: var(--color-text); }
+.odtwarzacz__skok[disabled] { opacity: 0.4; cursor: default; }
+
+.odtwarzacz__pauza {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--color-on-accent);
+  background: var(--color-text);
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: transform var(--ease-fast);
+}
+
+.odtwarzacz__pauza:hover { transform: scale(1.04); }
+
+.odtwarzacz__czas {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 600px;
+}
+
+.odtwarzacz__czas small {
+  min-width: 40px;
+  text-align: center;
+  font-size: var(--text-meta);
+  color: var(--color-text-subdued);
+  font-variant-numeric: tabular-nums;
+}
+
+.odtwarzacz__bok {
+  grid-area: bok;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.odtwarzacz__dopisek {
+  font-size: var(--text-meta);
+  color: var(--color-text-subdued);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Błąd odtwarzania dotyczy jednej wersji, więc stoi w jej wierszu
-   (F07-KA5) — inaczej niż komunikaty ekranu z design.md sekcja 13. */
-.wersja__blad {
-  grid-column: 1 / -1;
+.odtwarzacz__zamknij {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--color-text-subdued);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.odtwarzacz__zamknij:hover { color: var(--color-text); }
+
+.odtwarzacz button:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+
+/* Suwak: tor 4 px #4d4d4d, wypełnienie białe; hover i fokus — wypełnienie
+   zielone i biała kropka 12 px (prototyp v5). */
+.suwak {
+  --pct: 0%;
+  --wypelnienie: var(--color-text);
+  flex: 1;
+  min-width: 0;
+  height: 16px;
   margin: 0;
-  font-size: var(--text-meta);
-  color: var(--color-negative);
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
 }
 
-/* --- Pasek z wbudowanym odtwarzaczem Spotify (karta F07, D33f) ----------
-   Pasek żyje w `body`, a nie w `#aplikacja`: ekrany rysują się przez
-   `innerHTML`, więc inaczej każde odrysowanie E4 przerwałoby odtwarzanie. */
-.odtwarzacz-pasek {
-  position: fixed;
-  inset: auto 0 0 0;
-  z-index: 20;
-  min-height: 80px;
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-bg-outer);
-  border-top: 1px solid var(--color-border);
-  box-shadow: var(--shadow-elevated);
+.suwak::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--wypelnienie) var(--pct), var(--color-border) var(--pct));
 }
 
-/* Gdy pasek jest na stronie, treść dostaje miejsce, żeby stopka z atrybucją
-   nie schowała się pod nim. */
-body:has(#odtwarzacz-pasek) .aplikacja { padding-bottom: 104px; }
+.suwak::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--wypelnienie) var(--pct), var(--color-border) var(--pct));
+}
+
+.suwak::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--color-text);
+  border: 0;
+  opacity: 0;
+  transition: opacity var(--ease-fast);
+}
+
+.suwak::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-text);
+  border: 0;
+  opacity: 0;
+}
+
+.suwak:hover,
+.suwak:focus-visible { --wypelnienie: var(--color-accent); }
+.suwak:hover::-webkit-slider-thumb,
+.suwak:focus-visible::-webkit-slider-thumb { opacity: 1; }
+.suwak:hover::-moz-range-thumb,
+.suwak:focus-visible::-moz-range-thumb { opacity: 1; }
+.suwak:focus-visible { outline: 2px solid var(--color-text); outline-offset: 4px; border-radius: 2px; }
+.suwak:disabled { cursor: default; opacity: 0.4; }
+
+/* Treść dostaje miejsce pod paskiem, żeby „Zapisz” i stopka nie schowały się pod nim. */
+.aplikacja:has(.odtwarzacz) { padding-bottom: 128px; }
 
 .akcje-ekranu {
   display: flex;
@@ -857,10 +1002,16 @@ body:has(#odtwarzacz-pasek) .aplikacja { padding-bottom: 104px; }
   .wiersz-nd { grid-template-columns: minmax(0, 1fr) minmax(96px, auto); }
   .wiersz-nd__playlista { grid-column: 1 / -1; }
   .wiersz-nd--naglowek { display: none; }
-  .wersja { grid-template-columns: 24px minmax(0, 1fr) auto; }
-  .wersja__opis { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
-  .wersja__stan { grid-column: 2; }
-  .wersja__spotify { grid-column: 2; justify-self: start; }
+  .wersja { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: var(--space-3); padding: var(--space-2); }
+  .wersja__album { display: none; }
+  .wersja__stan { grid-column: 2 / -1; }
+  .odtwarzacz {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "info bok" "ster ster";
+    gap: var(--space-1) var(--space-3);
+  }
+  .odtwarzacz__dopisek { display: none; }
+  .aplikacja:has(.odtwarzacz) { padding-bottom: 180px; }
 }
 
 /*

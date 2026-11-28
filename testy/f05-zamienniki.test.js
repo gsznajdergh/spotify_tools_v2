@@ -29,7 +29,6 @@ import {
   tytulBazowy,
 } from '../src/spotify/szukanie.js';
 import {
-  ETYKIETA_SPOTIFY,
   KOMUNIKAT_BRAK_WERSJI,
   KOMUNIKAT_INNI_WYKONAWCY,
   PODPOWIEDZ_WYBORU,
@@ -376,7 +375,14 @@ describe('F05-KA5 · brak jakiejkolwiek wersji', () => {
 });
 
 describe('F05-KA6 · atrybucja Spotify', () => {
-  it('każdy wiersz ma link „PLAY ON SPOTIFY” do tego utworu, otwierany w nowej karcie', async () => {
+  /**
+   * Do 28.11.2026 ten test wymagał linku „PLAY ON SPOTIFY” w każdym wierszu.
+   * Właściciel usunął link (plan D37f, polecenie P1 przy przebudowie E4 pod
+   * prototyp v5) — atrybucją na E4 zostaje logo Spotify w stopce (test
+   * niżej). Oczekiwany wynik zmieniony za zgodą właściciela, nie po to,
+   * żeby test przeszedł.
+   */
+  it('wiersze wersji nie mają linku „PLAY ON SPOTIFY” (D37f)', async () => {
     const playlisty = await wczytane();
     const poranek = playlistaPoNazwie(playlisty, 'Poranek');
     const utwor = pozycja(poranek, 4).utwor;
@@ -386,15 +392,11 @@ describe('F05-KA6 · atrybucja Spotify', () => {
     const wiersze = wierszeE4(html);
 
     expect(wiersze.length).toBe(wersje.length);
-    wiersze.forEach((wiersz, nr) => {
-      const link = wiersz.match(/<a class="wersja__spotify"[\s\S]*?<\/a>/)?.[0] ?? '';
-      expect(link).toContain(ETYKIETA_SPOTIFY);
-      expect(link).toContain('target="_blank"');
-      expect(link).toContain('rel="noopener noreferrer"');
-      // Adres prowadzi do TEJ wersji, nie do strony głównej Spotify.
-      expect(link).toContain(wersje[nr].id);
-      expect(wersje[nr].adresWSpotify).toContain('open.spotify.com');
-    });
+    expect(html).not.toContain('PLAY ON SPOTIFY');
+    for (const wiersz of wiersze) {
+      expect(wiersz).not.toContain('open.spotify.com');
+      expect(wiersz).not.toContain('<a ');
+    }
   });
 
   it('w stopce E4 jest pełne logo Spotify razem z dopiskiem z A16', async () => {

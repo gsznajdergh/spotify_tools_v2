@@ -12,9 +12,9 @@ Użytkownik widzi do 5 dostępnych wersji niedostępnego utworu i może świadom
 1. E4 pokazuje ścieżkę nawigacji i nagłówek „Zastępujesz: [tytuł] — [wykonawca] (playlista: [nazwa], pozycja [n])”.
 2. Aplikacja szuka dostępnych utworów o tym samym tytule i tym samym wykonawcy (A3) i pokazuje najwyżej 5, od najnowszego roku wydania (A1, DEC-8): tytuł, wykonawca, album, rok (A13).
 3. Gdy takich nie ma: ten sam tytuł, inni wykonawcy, z ostrzeżeniem „Nie znaleźliśmy innych wersji tego wykonawcy. Pokazujemy dostępne utwory o tym samym tytule innych wykonawców.”
-4. Użytkownik wybiera jeden wiersz (kliknięcie albo klawiatura); żaden nie jest zaznaczony domyślnie (A1). „Zapisz” jest nieaktywny bez wyboru, z podpowiedzią „Wybierz jedną wersję, aby zapisać.”
+4. Użytkownik wybiera jeden wiersz (kliknięcie albo klawiatura); żaden nie jest zaznaczony domyślnie (A1). Wybrany wiersz ma zieloną ramkę i napis „✓ Wybrano”; wybór innego przenosi ramkę (prototyp v5, zmiana z 28.11.2026 przy karcie F07, plan D38f). „Zapisz” jest nieaktywny bez wyboru, z podpowiedzią „Wybierz jedną wersję, aby zapisać.”
 5. „Anuluj” i ścieżka nawigacji wracają do ekranu, z którego przyszedł użytkownik, bez zmian.
-6. Atrybucja: przy każdej wersji jest link do tego utworu w Spotify z etykietą „PLAY ON SPOTIFY”, otwierany w nowej karcie, a w stopce E4 jest logo Spotify ze wspólnego elementu z F03. Etykieta zostaje po angielsku, bo wytyczne Spotify dopuszczają tylko „OPEN SPOTIFY”, „PLAY ON SPOTIFY” i „LISTEN ON SPOTIFY” — to nazwany wyjątek od A9 (`docs/plan.md`, 2.12 i sekcja 10, P4).
+6. Atrybucja: w stopce E4 jest logo Spotify ze wspólnego elementu z F03. Link „PLAY ON SPOTIFY” przy każdej wersji usunięty 28.11.2026 decyzją właściciela (plan D37f) — z tym linkiem zniknął też jedyny angielski napis w interfejsie, więc wyjątek od A9 nie jest już potrzebny.
 
 ## Dane
 Czyta Utwór (niedostępny) i wyniki wyszukiwania; tworzy w pamięci Propozycje zamiennika z trybem dopasowania „ten sam wykonawca” / „inny wykonawca”. Nic nie zapisuje. Tylko utwory dostępne w kraju konta (A1).
@@ -25,7 +25,7 @@ Czyta Utwór (niedostępny) i wyniki wyszukiwania; tworzy w pamięci Propozycje 
 - F05-KA3 [test]: Gdy wśród wyników jest sam niedostępny utwór albo inna niedostępna wersja, to nie trafia na listę.
 - F05-KA4 [test]: Gdy tytuł niedostępnego to „Ostatni deszcz - Remastered 2011”, to wersja „Ostatni deszcz (Live)” tego wykonawcy jest dopasowana, a „Ostatni deszczyk” nie (A3).
 - F05-KA5 [test]: Gdy nie ma żadnej wersji, to E4 pokazuje „Nie znaleźliśmy dostępnych wersji tego utworu.”, „Zapisz” jest niedostępny, a „Wróć” prowadzi do ekranu, z którego przyszedł użytkownik.
-- F05-KA6 [test]: Gdy E4 pokazuje wersje, to każdy wiersz ma link do adresu tego utworu w Spotify z etykietą „PLAY ON SPOTIFY” otwierany w nowej karcie, a w stopce E4 jest logo Spotify (atrybucja — `docs/plan.md`, 2.12 i P4).
+- F05-KA6 [test]: Gdy E4 pokazuje wersje, to w stopce E4 jest logo Spotify, a wiersze nie mają linku „PLAY ON SPOTIFY” (zmienione 28.11.2026, plan D37f; wcześniej kryterium wymagało linku w każdym wierszu).
 
 ## Przypadki brzegowe i błędy
 - Kilku wykonawców: za tego samego uznajemy, gdy zgadza się pierwszy wykonawca (A3).
@@ -46,4 +46,4 @@ Zapis wybranej wersji (F06), odsłuch (F07), informacja dla Polubionych (F09).
 2. Otwórz E4 dla Treningu, pozycja 7, i sprawdź komunikat o innych wykonawcach.
 3. Sprawdź, czy „Zapisz” jest nieaktywny przed wyborem i aktywny po wyborze wersji.
 4. Kliknij „Anuluj” i sprawdź, czy wracasz na Poranek.
-5. Kliknij „PLAY ON SPOTIFY” przy jednej z wersji i sprawdź, czy otwiera się ten utwór w Spotify w nowej karcie.
+5. Kliknij w jeden wiersz, potem w drugi: zielona ramka i „✓ Wybrano” przechodzą na drugi.
