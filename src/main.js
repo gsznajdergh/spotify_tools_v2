@@ -15,6 +15,12 @@
  * o ±10 s i suwakiem oraz ■. Zejście z E4 zatrzymuje odtwarzanie. Odsłuch nie
  * zmienia wyboru i nic nie zapisuje (N1).
  *
+ * Po karcie F09 na początku E1 stoi kafelek „Polubione utwory”, ich niedostępne
+ * utwory liczą się do licznika, a zamiana w Polubionych idzie osobną drogą:
+ * najpierw dodanie wybranej wersji, dopiero po potwierdzeniu usunięcie
+ * niedostępnej (N2a). Nowa wersja ląduje na górze listy, bo tak Spotify układa
+ * Polubione (A17) — E4 mówi o tym przed zapisem.
+ *
  * Tryb atrapy (zmienna VITE_TRYB_ATRAPY=tak) podstawia atrapę Spotify pod
  * `fetch` i nie wychodzi z przeglądarki: zamiast przejścia na stronę Spotify
  * aplikacja sama wraca na własny adres z fikcyjnym kodem, więc dalej idzie
@@ -22,6 +28,7 @@
  */
 
 import {
+  BladDostepu,
   BladLimitu,
   BladPolaczenia,
   BladPrzydzialu,
@@ -52,6 +59,16 @@ import {
   wczytajWszystko,
 } from './spotify/playlisty.js';
 import { licznikNiedostepnych } from './spotify/dostepnosc.js';
+import {
+  BladNieusunietegoUtworu,
+  czyPolubione,
+  nanieszDodanieWersji,
+  nanieszUsuniecieNiedostepnego,
+  nanieszZamianeWPolubionych,
+  usunNiedostepnyPoNieudanymUsunieciu,
+  wczytajPolubione,
+  zapiszZamianeWPolubionych,
+} from './spotify/biblioteka.js';
 import {
   SKOK_PRZEWIJANIA_MS,
   czyOdsluchMozliwy,
@@ -85,6 +102,8 @@ import { widokE3 } from './widoki/e3.js';
 import {
   adresPowrotu as adresEkranuZrodlowego,
   komunikatNiedokonczonejZamiany,
+  ETYKIETA_USUN_NIEDOSTEPNY,
+  KOMUNIKAT_NIEUSUNIETY_UTWOR,
   KOMUNIKAT_BLEDU_SZUKANIA,
   KOMUNIKAT_BLEDU_ZAPISU,
   KOMUNIKAT_PLAYLISTA_ZMIENIONA,
@@ -92,7 +111,12 @@ import {
   kluczWersji,
   widokE4,
 } from './widoki/e4.js';
-import { dialogSesjaWygasla, KOMUNIKAT_ZAPISANO, KOMUNIKATY_LOGOWANIA } from './widoki/sesja.js';
+import {
+  dialogSesjaWygasla,
+  KOMUNIKAT_WERSJA_JUZ_POLUBIONA,
+  KOMUNIKAT_ZAPISANO,
+  KOMUNIKATY_LOGOWANIA,
+} from './widoki/sesja.js';
 
 /** Czy aplikacja działa na atrapie. */
 export function trybAtrapy() {
@@ -126,15 +150,39 @@ export async function wczytajPlaylistyDoSzkieletu() {
 
 /** Stan ekranu E1 między odrysowaniami (karta F02). */
 const stanE1 = {
+  /**
+   * Lista pokazywana na E1 — od karty F09 na jej początku stoją Polubione
+   * utwory (karta F09 punkt 1). Trzyma je także `polubione`, bo zapis
+   * w Polubionych chodzi inną drogą niż zapis na playliście.
+   */
   playlisty: [],
+  polubione: null,
   licznik: 0,
   wczytywanie: null,
   blad: null,
 };
 
+/**
+ * Lista dla E1: Polubione na początku, potem playlisty (karta F09 punkt 1).
+ *
+ * Polubione przychodzą w kształcie playlisty (`wczytajPolubione`), więc E1, E2
+ * i E3 nie potrzebują ani jednego „jeśli to Polubione”, a licznik liczy je tą
+ * samą funkcją co playlisty (F09-KA1). Osobne jest tylko to, co musi być
+ * osobne: punkty API i kolejność zapisu (`src/spotify/biblioteka.js`).
+ */
+function zlozListe(polubione, playlisty = []) {
+  return polubione ? [polubione, ...playlisty] : [...playlisty];
+}
+
+/** Licznik z tego, co widzi użytkownik na E1 — razem z Polubionymi (F09-KA1, N4). */
+function odswiezLicznik() {
+  stanE1.licznik = licznikNiedostepnych(stanE1.playlisty);
+}
+
 /** Czyści ekran E1 — wywoływane przy wylogowaniu (A10, N6). */
 export function zapomnijStanE1() {
   stanE1.playlisty = [];
+  stanE1.polubione = null;
   stanE1.licznik = 0;
   stanE1.wczytywanie = null;
   stanE1.blad = null;
@@ -161,6 +209,12 @@ const stanE4 = {
   wybrana: null,
   zapisywanie: false,
   bladZapisu: null,
+  /**
+   * Adres niedostępnego utworu, który został do usunięcia w Polubionych —
+   * stan z A18, gdy dodanie wersji przeszło, a usunięcie nie. Ponowienie usuwa
+   * tylko jego, bez dodawania wersji po raz drugi (karta F09, F09-KA4).
+   */
+  doUsuniecia: null,
 };
 
 /**
@@ -189,6 +243,7 @@ export function zapomnijStanE4() {
   stanE4.wybrana = null;
   stanE4.zapisywanie = false;
   stanE4.bladZapisu = null;
+  stanE4.doUsuniecia = null;
 }
 
 /**
@@ -319,16 +374,17 @@ export async function pokazPlaylisty(element, { odczekaj } = {}) {
   rysujE1(element);
 
   try {
-    const wynik = await wczytajWszystko({
-      naPostep: ({ sprawdzone, wszystkie, licznik, playlisty }) => {
+    const wynik = await wczytajNaE1({
+      naPostep: ({ sprawdzone, wszystkie, playlisty, licznik }) => {
         stanE1.wczytywanie = { sprawdzone, wszystkie };
-        stanE1.licznik = licznik;
         stanE1.playlisty = playlisty;
+        stanE1.licznik = licznik;
         rysujE1(element);
       },
       ...(odczekaj ? { odczekaj } : {}),
     });
 
+    stanE1.polubione = wynik.polubione;
     stanE1.playlisty = wynik.playlisty;
     stanE1.licznik = wynik.licznik;
     stanE1.blad = wynik.blad;
@@ -344,6 +400,83 @@ export async function pokazPlaylisty(element, { odczekaj } = {}) {
 
   stanE1.wczytywanie = null;
   rysujE1(element);
+}
+
+/**
+ * Spotify odmówiło odczytu Polubionych (karta F09, docs/plan.md D17).
+ *
+ * Spotify nadaje uprawnienia tylko przy logowaniu, więc sesja sprzed tej karty
+ * nie ma `user-library-read` i nie da się go dobrać w trakcie — pomaga
+ * wyłącznie wylogowanie i ponowne zalogowanie.
+ */
+export const KOMUNIKAT_BRAK_UPRAWNIEN_BIBLIOTEKI = 'Aby zobaczyć Polubione utwory, wyloguj się i zaloguj ponownie — '
+  + 'potrzebne jest uprawnienie do biblioteki.';
+
+/**
+ * Wczytuje wszystko, co pokazuje E1: playlisty (karta F02) i Polubione utwory
+ * (karta F09), złożone w jedną listę z Polubionymi na początku.
+ *
+ * Polubione idą po playlistach, bo potrzebują kraju konta do parametru `market`
+ * (D3), a konto przyszło już z `GET /me` w środku `wczytajWszystko` — drugie
+ * zapytanie o nie byłoby zbędne. Gdy wczytywanie playlist przerwał błąd, po
+ * Polubione nie sięgamy: na ekranie i tak stoi komunikat z przyciskiem
+ * „Spróbuj ponownie”, a kolejne zapytanie skończyłoby się tym samym.
+ *
+ * Funkcja jest wyeksportowana, bo tę samą drogę — razem ze składaniem listy
+ * i liczeniem licznika — sprawdzają testy karty F09, bez przeglądarki.
+ *
+ * @returns {Promise<{playlisty, polubione, licznik, blad}>}
+ */
+export async function wczytajNaE1({ naPostep = null, odczekaj } = {}) {
+  let polubione = null;
+
+  const wynik = await wczytajWszystko({
+    naPostep: naPostep
+      ? ({ sprawdzone, wszystkie, playlisty }) => {
+        const lista = zlozListe(polubione, playlisty);
+        naPostep({ sprawdzone, wszystkie, playlisty: lista, licznik: licznikNiedostepnych(lista) });
+      }
+      : null,
+    ...(odczekaj ? { odczekaj } : {}),
+  });
+
+  let blad = wynik.blad;
+  if (!blad) {
+    const wynikPolubionych = await wczytajPolubioneDoE1({ odczekaj });
+    polubione = wynikPolubionych.polubione;
+    if (wynikPolubionych.blad) blad = wynikPolubionych.blad;
+  }
+
+  const playlisty = zlozListe(polubione, wynik.playlisty);
+  return { playlisty, polubione, licznik: licznikNiedostepnych(playlisty), blad };
+}
+
+/**
+ * Wczytuje Polubione utwory na E1 (karta F09 punkt 1).
+ *
+ * Nieudany odczyt Polubionych nie psuje całego E1: playlisty zostają na
+ * ekranie, a użytkownik widzi powód — tak samo jak przy playliście, której
+ * Spotify nie dało odczytać (F02-KA4).
+ */
+async function wczytajPolubioneDoE1({ odczekaj } = {}) {
+  try {
+    const polubione = await wczytajPolubione({
+      konto: kontoWSesji(),
+      ...(odczekaj ? { odczekaj } : {}),
+    });
+    return { polubione, blad: null };
+  } catch (powod) {
+    if (powod instanceof BladSesji) throw powod;
+    if (powod instanceof BladDostepu) {
+      // Najczęstszy powód odmowy: sesja zalogowana przed tą kartą nie ma
+      // uprawnień do biblioteki, a Spotify nadaje je tylko przy logowaniu
+      // (D17). Ponowienie nic nie da — pomaga wyłącznie ponowne logowanie,
+      // dlatego komunikat mówi o tym wprost i nie ma przy nim „Spróbuj ponownie”.
+      return { polubione: null, blad: { komunikat: KOMUNIKAT_BRAK_UPRAWNIEN_BIBLIOTEKI, ponowienie: false } };
+    }
+    const opis = opiszBlad(powod);
+    return { polubione: null, blad: { komunikat: opis.komunikat, ponowienie: true } };
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -622,9 +755,18 @@ export function komunikatZapisu(powod) {
 async function wczytajPlaylisteOdNowa(playlista) {
   if (!playlista?.id) return;
   try {
-    playlista.pozycje = await wczytajPozycje(playlista.id, { konto: kontoWSesji() });
-    playlista.wersja = await wersjaPlaylisty(playlista.id);
-    stanE1.licznik = licznikNiedostepnych(stanE1.playlisty);
+    if (czyPolubione(playlista)) {
+      // Polubione nie mają `snapshot_id`, więc nie ma czego odświeżać poza samą
+      // listą. Wczytujemy ją ponownie i podmieniamy w miejscu, żeby ekrany
+      // trzymające ten obiekt (E2, E4) zobaczyły nowy stan (D16).
+      const swieze = await wczytajPolubione({ konto: kontoWSesji() });
+      playlista.pozycje = swieze.pozycje;
+      playlista.liczbaUtworow = swieze.liczbaUtworow;
+    } else {
+      playlista.pozycje = await wczytajPozycje(playlista.id, { konto: kontoWSesji() });
+      playlista.wersja = await wersjaPlaylisty(playlista.id);
+    }
+    odswiezLicznik();
   } catch {
     // Nie udało się odświeżyć — zostaje to, co mamy, i komunikat z F06-KA4.
     // Zapisu i tak nie było, więc playlista w Spotify jest bez zmian.
@@ -658,6 +800,14 @@ export async function zapiszWybranaWersje(element, trasa) {
   if (!stanE4.wybrana || !stanE4.utwor) return;
 
   const nowyUtwor = stanE4.wersje.find((w) => kluczWersji(w) === stanE4.wybrana) ?? null;
+
+  // Polubione to druga droga zapisu: inne punkty API i inna kolejność, bo
+  // niedostępny utwór wolno usunąć dopiero po potwierdzeniu dodania wersji
+  // (N2a, A18, D16). Karta F09.
+  if (czyPolubione(playlista)) {
+    await zapiszWPolubionych(element, ekran, nowyUtwor);
+    return;
+  }
 
   stanE4.zapisywanie = true;
   stanE4.bladZapisu = null;
@@ -702,6 +852,141 @@ export async function zapiszWybranaWersje(element, trasa) {
       stanE4.bladZapisu = komunikatZapisu(powod);
     }
 
+    rysujE4(element, ekran);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// E4 — zapis zamiany w Polubionych utworach (karta F09)
+// ---------------------------------------------------------------------------
+
+/**
+ * „Zapisz” na E4 dla Polubionych utworów (karta F09 punkt 5; A17, A18, A19,
+ * N2a, D16).
+ *
+ * Różnice wobec zapisu na playliście, wszystkie wymuszone przez Spotify:
+ * - wybrana wersja ląduje na GÓRZE listy, nie na numerze niedostępnego utworu
+ *   — daty polubienia nie da się ustawić (A17, wyjątek od N2);
+ * - niedostępny utwór wolno usunąć DOPIERO po potwierdzeniu dodania (N2a);
+ * - gdy usunięcie zawiedzie, w Polubionych stoją oba utwory: komunikat z A18,
+ *   a ponowienie usuwa tylko niedostępny — nie dodaje wersji drugi raz;
+ * - gdy wybrana wersja już tam była, aplikacja tylko usuwa niedostępną
+ *   i mówi o tym komunikatem z A19.
+ *
+ * Dwa szybkie kliknięcia dają jedną zamianę: pilnuje tego `stanE4.zapisywanie`
+ * (ustawiane przed pierwszym `await`) i `zapiszZamianeWPolubionych`, które
+ * w trakcie oddaje zapis już rozpoczęty — tak samo jak przy F06-KA5.
+ */
+async function zapiszWPolubionych(element, ekran, nowyUtwor) {
+  const polubione = ekran.playlista;
+  const utwor = stanE4.utwor;
+
+  stanE4.zapisywanie = true;
+  stanE4.bladZapisu = null;
+  rysujE4(element, ekran);
+
+  try {
+    const wynik = await zapiszZamianeWPolubionych({
+      utwor,
+      adresWybranej: stanE4.wybrana,
+    });
+
+    nanieszZamianeWPolubionych({
+      polubione, utwor, nowyUtwor, juzBylo: wynik.juzBylo,
+    });
+    odswiezLicznik();
+
+    // Przypadek A19 ma własny komunikat: aplikacja nic nie dodała, tylko
+    // usunęła niedostępną wersję, więc „Utwór został zastąpiony” byłoby
+    // nieprawdą (F09-KA5).
+    const komunikat = wynik.juzBylo ? KOMUNIKAT_WERSJA_JUZ_POLUBIONA : KOMUNIKAT_ZAPISANO;
+
+    zapomnijStanE4();
+    sukcesPoZapisie = komunikat;
+    await idzDo(element, adresEkranuZrodlowego({ playlista: polubione, skad: ekran.skad }));
+    return;
+  } catch (powod) {
+    stanE4.zapisywanie = false;
+
+    if (powod instanceof BladSesji) {
+      pokazSesjaWygasla(element);
+      return;
+    }
+
+    if (powod instanceof BladNieusunietegoUtworu) {
+      // Nowa wersja JEST już w Polubionych — nanosimy to na dane, żeby ekrany
+      // pokazywały prawdę. Niedostępny utwór został, więc licznik się nie
+      // zmienia: spadnie dopiero po udanym usunięciu (N2a, F09-KA4).
+      nanieszDodanieWersji({ polubione, nowyUtwor });
+      odswiezLicznik();
+      stanE4.doUsuniecia = powod.adresDoUsuniecia;
+      stanE4.bladZapisu = {
+        komunikat: KOMUNIKAT_NIEUSUNIETY_UTWOR,
+        wariant: 'blad',
+        akcja: 'usun-niedostepny',
+        etykieta: ETYKIETA_USUN_NIEDOSTEPNY,
+      };
+    } else if (powod instanceof BladZmienionejPlaylisty) {
+      // Niedostępnego utworu nie ma już w Polubionych — ktoś usunął go
+      // w Spotify w międzyczasie. Nic nie dodaliśmy; wczytujemy listę od nowa
+      // i pokazujemy komunikat z F06-KA4 (odpowiednik A5, D16).
+      await wczytajPlaylisteOdNowa(polubione);
+      stanE4.bladZapisu = { komunikat: KOMUNIKAT_PLAYLISTA_ZMIENIONA, wariant: 'ostrzezenie' };
+    } else {
+      stanE4.bladZapisu = komunikatZapisu(powod);
+    }
+
+    rysujE4(element, ekran);
+  }
+}
+
+/**
+ * „Usuń starą wersję” przy komunikacie z A18 — drugi krok zamiany, powtórzony
+ * osobno (F09-KA4).
+ *
+ * Usuwa TYLKO niedostępny utwór. Dodania nie powtarzamy: wybrana wersja stoi
+ * już w Polubionych, a drugie `PUT` nic by nie zmieniło albo — gdyby Spotify
+ * zachowało się inaczej, niż zakłada plan — zrobiłoby duplikat (docs/plan.md,
+ * uwaga Z7 o idempotentności `/me/library`).
+ */
+async function usunStaraWersjeZPolubionych(element, trasa) {
+  const ekran = ekranZTrasy(trasa);
+  const polubione = ekran.playlista;
+  const utwor = stanE4.utwor;
+  const adres = stanE4.doUsuniecia;
+
+  if (stanE4.zapisywanie || !adres) return;
+
+  stanE4.zapisywanie = true;
+  stanE4.bladZapisu = null;
+  rysujE4(element, ekran);
+
+  try {
+    await usunNiedostepnyPoNieudanymUsunieciu(adres);
+
+    nanieszUsuniecieNiedostepnego({ polubione, utwor });
+    odswiezLicznik();
+
+    zapomnijStanE4();
+    sukcesPoZapisie = KOMUNIKAT_ZAPISANO;
+    await idzDo(element, adresEkranuZrodlowego({ playlista: polubione, skad: ekran.skad }));
+    return;
+  } catch (powod) {
+    stanE4.zapisywanie = false;
+
+    if (powod instanceof BladSesji) {
+      pokazSesjaWygasla(element);
+      return;
+    }
+
+    // Nie udało się ponownie — komunikat z A18 zostaje razem z przyciskiem,
+    // bo stan w Spotify się nie zmienił: nadal stoją tam oba utwory.
+    stanE4.bladZapisu = {
+      komunikat: KOMUNIKAT_NIEUSUNIETY_UTWOR,
+      wariant: 'blad',
+      akcja: 'usun-niedostepny',
+      etykieta: ETYKIETA_USUN_NIEDOSTEPNY,
+    };
     rysujE4(element, ekran);
   }
 }
@@ -867,6 +1152,12 @@ export async function kliknieto(element, cel) {
 
   if (akcja === 'zapisz-zamiane') {
     await zapiszWybranaWersje(element, window.location.hash || '');
+    return;
+  }
+
+  // Ponowienie drugiego kroku zamiany w Polubionych (A18, karta F09).
+  if (akcja === 'usun-niedostepny') {
+    await usunStaraWersjeZPolubionych(element, window.location.hash || '');
     return;
   }
 

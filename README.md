@@ -21,7 +21,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 | F06 | Zapis zamiany na playliście | MVP-1 | gotowa | Faza C 28.11.2026: PASS po trzech turach — `docs/weryfikacja/F06.md`; zamiana na prawdziwym koncie dopiero po bramce danych |
 | F07 | Odsłuch w aplikacji przed wyborem | MVP-2 | gotowa (druga wersja, wg prototypu v5) | do sprawdzenia na prawdziwym koncie Premium (F07-KA7: dźwięk, pauza, ±10 s, suwak, muzyka na innym urządzeniu); wymaga jednorazowego ponownego logowania |
 | F08 | Publikacja i dostęp dla kilku osób | MVP-2 | do zrobienia | — |
-| F09 | Polubione utwory | MVP-2 | do zrobienia | [uzupełnia: Faza C — docs/weryfikacja/F09.md] |
+| F09 | Polubione utwory | MVP-2 | gotowa | pierwszy krok na prawdziwym koncie (kształt odpowiedzi `GET /me/tracks` i `/me/library`) i Faza C jeszcze przed nami; wymaga jednorazowego ponownego logowania |
 
 ## Zmiany względem specyfikacji
 - F00: krój Inter nie jest ładowany z zewnętrznego serwera z czcionkami, mimo że `design.md` go wymienia. Taki serwer widziałby adresy IP użytkowników, a `AGENTS.md` zabrania usług firm trzecich. Aplikacja używa Inter, jeśli jest w systemie, w przeciwnym razie zapasowego kroju bezszeryfowego; dołożenie Inter lokalnie opisuje sekcja „Jak uruchomić lokalnie”.
@@ -31,7 +31,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 - F02: na ekranie „Playlisty” widać tylko playlisty, które możesz poprawić: własne — prywatne i publiczne — oraz cudze współtworzone. Playlisty obserwowane, których nie możesz edytować, nie pokazują się wcale; specyfikacja (A2) przewidywała dla nich kafelek bez liczby utworów. Decyzja właściciela z 25.11.2026, `docs/plan.md` 2.16. Licznik się przez to nie zmienia — tych playlist i wcześniej nie liczył.
 - F02: kafelek playlisty pokazuje jej okładkę ze Spotify (DEC-22, 28.11.2026). W trybie atrapy okładek nie ma — dane startowe są fikcyjne i nie sięgają do sieci — więc lokalnie kafelki pokazują zastępczy znak; prawdziwe grafiki widać po zalogowaniu na własne konto.
 - F02: kafelek playlisty pokazuje pod liczbą utworów liczbę jej niedostępnych utworów, gdy jest ich co najmniej jeden (DEC-23, 28.11.2026). Liczby ze wszystkich kafelków sumują się do licznika przy przycisku „Utwory niedostępne”.
-- F02: licznik obejmuje na razie tylko playlisty. Polubione utwory dochodzą do niego w karcie F09 (`docs/plan.md` 2.16).
+- F09: licznik obejmuje od karty F09 także Polubione utwory — na danych demonstracyjnych rośnie z 12 na 14. Kafelek „Polubione utwory” stoi pierwszy na ekranie „Playlisty”; gdy Polubionych nie ma ani jednego, kafelek pokazuje „0 utworów” i nie da się go otworzyć.
 - F05/F07: przy wersjach na ekranie „Wybierz zamiennik” nie ma linku „PLAY ON SPOTIFY” — usunięty decyzją właściciela 28.11.2026 (plan D37f). Specyfikacja i wytyczne Spotify wymagają linku przy treściach ze Spotify; atrybucją zostaje logo w stopce, a ryzyko jest zapisane w specyfikacji (sekcja 9).
 - F06: gdy ten sam niedostępny utwór stoi kilka razy na jednej playliście, jedno kliknięcie „Zapisz” wstawia wybraną wersję na wszystkie te pozycje, a licznik maleje o ich liczbę, nie o jeden (DEC-20). Ten sam utwór na innej playliście to osobna zamiana.
 - F06: nowa wersja ma w Spotify bieżącą datę dodania — starej daty nie da się zachować (A11).
@@ -42,7 +42,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 - Z aplikacji korzysta najwyżej 5 osób (tryb deweloperski Spotify, DEC-14); każdą osobę dodaje ręcznie właściciel w panelu Spotify.
 - Aplikacja działa tylko wtedy, gdy konto właściciela aplikacji w Spotify ma aktywne Premium (R7).
 - Odsłuch wersji w aplikacji wymaga konta Spotify Premium (DEC-7).
-- W Polubionych utworach nowa wersja pojawia się na górze listy, a nie na miejscu starej (A17).
+- W Polubionych utworach nowa wersja pojawia się na górze listy, a nie na miejscu starej (A17) — daty polubienia nie da się ustawić. Ekran „Wybierz zamiennik” mówi o tym przed zapisem.
 - Dopasowanie po tytule może pokazać inny utwór o tym samym tytule; błędną zamianę cofa się w Spotify (R5).
 - Tylko komputer i tryb ciemny; interfejs po polsku.
 - Token w przeglądarce widzi każdy, kto ma dostęp do tego komputera i otwartej karty. Token żyje w pamięci jednej karty przeglądarki: zamknięcie karty albo „Wyloguj” go usuwa, a nowa karta wymaga ponownego logowania.
@@ -92,7 +92,7 @@ npm run dev
 
 Otwórz **http://127.0.0.1:5173/**. Ten dokładny adres jest wymagany: Spotify nie przyjmuje już adresu `localhost`, a adres powrotu w panelu Spotify musi się zgadzać co do znaku. W trybie atrapy zobaczysz ekran logowania z dodatkowym wyborem konta fikcyjnego (Użytkownik A / Użytkownik B) — ten wybór jest tylko w trybie atrapy. Po kliknięciu „Zaloguj przez Spotify” aplikacja nie wychodzi do Spotify, tylko loguje się na fikcyjnym koncie i pokazuje ekran „Playlisty”: dla Użytkownika A 6 kafelków (Poranek, Trening, Wieczór, Podróże, Skupienie i jedna cudza obserwowana z dopiskiem „Playlista innej osoby — nie można jej sprawdzić”), dla Użytkownika B 2 kafelki. U góry widać nazwę konta i przycisk „Wyloguj”.
 
-Poza trybem atrapy kliknięcie „Zaloguj przez Spotify” prowadzi na stronę Spotify z listą uprawnień. Aplikacja prosi o osiem: odczyt playlist prywatnych i współtworzonych, zmianę playlist prywatnych i publicznych, odczyt kraju i rodzaju konta oraz — od karty F07 — odtwarzanie w przeglądarce, sterowanie odtwarzaniem i adres e-mail. E-mail jest na liście tylko dlatego, że odtwarzacz Spotify bez tego uprawnienia nie działa; aplikacja go nie odczytuje, nie pokazuje i nie zapisuje. Odsłuch sprawdzaj w Chrome albo Edge. Gdy nie zadziała, otwórz konsolę (F12) — przyczyna jest w linii zaczynającej się od `[Spotify tools] Odsłuch nie zadziałał`. **Po karcie F07 trzeba się raz wylogować i zalogować ponownie**, bo Spotify nadaje uprawnienia tylko przy logowaniu; dopóki tego nie zrobisz, ekran „Wybierz zamiennik” pokaże prośbę o ponowne logowanie z przyciskiem. To samo czeka po karcie F09 (Polubione utwory).
+Poza trybem atrapy kliknięcie „Zaloguj przez Spotify” prowadzi na stronę Spotify z listą uprawnień. Aplikacja prosi o dziesięć: odczyt playlist prywatnych i współtworzonych, zmianę playlist prywatnych i publicznych, odczyt kraju i rodzaju konta, od karty F07 — odtwarzanie w przeglądarce, sterowanie odtwarzaniem i adres e-mail, a od karty F09 — odczyt i zmianę Polubionych utworów. E-mail jest na liście tylko dlatego, że odtwarzacz Spotify bez tego uprawnienia nie działa; aplikacja go nie odczytuje, nie pokazuje i nie zapisuje. Odsłuch sprawdzaj w Chrome albo Edge. Gdy nie zadziała, otwórz konsolę (F12) — przyczyna jest w linii zaczynającej się od `[Spotify tools] Odsłuch nie zadziałał`. **Po karcie F07 trzeba się raz wylogować i zalogować ponownie**, bo Spotify nadaje uprawnienia tylko przy logowaniu; dopóki tego nie zrobisz, ekran „Wybierz zamiennik” pokaże prośbę o ponowne logowanie z przyciskiem. To samo dotyczy karty F09: dopóki się nie przelogujesz, na ekranie „Playlisty” zamiast kafelka Polubionych zobaczysz informację „Aby zobaczyć Polubione utwory, wyloguj się i zaloguj ponownie”.
 
 **4. Uruchom testy** — jednym poleceniem:
 
@@ -118,7 +118,9 @@ Testy korzystają wyłącznie z atrapy Spotify. Każde wywołanie sieci poza atr
 
 Odsłuch wymaga konta Premium. Bez niego przyciski ▶ są nieaktywne i nad listą stoi informacja — wybór wersji i „Zapisz” działają normalnie, a album i rok pozwalają rozróżnić wersje bez odsłuchu.
 
-**Co jeszcze nie działa:** Polubione utwory (F09) i publikacja dla kilku osób (F08).
+**Co widać po karcie F09:** na początku ekranu „Playlisty” stoi kafelek „Polubione utwory” z liczbą utworów, a jego niedostępne utwory liczą się do licznika — na danych demonstracyjnych 14 zamiast 12. Polubione otwierają się i porządkują jak playlista: lista od najnowszego polubienia, „Zamień” przy niedostępnych, te same wiersze na liście „Utwory niedostępne” z playlistą „Polubione utwory”. Przed zapisem ekran „Wybierz zamiennik” informuje, że nowa wersja pojawi się na górze listy. Zapis idzie w dwóch krokach: najpierw dodanie wybranej wersji, dopiero po potwierdzeniu usunięcie niedostępnej — nigdy odwrotnie, żeby utwór nie zniknął bez zamiennika. Gdy pierwszy krok się nie uda, w Polubionych nic się nie zmienia. Gdy uda się pierwszy, a nie drugi, aplikacja mówi to wprost i daje przycisk „Usuń starą wersję”, który dokańcza samo usunięcie; licznik maleje dopiero wtedy. Gdy wybrana wersja była już w Polubionych, aplikacja tylko usuwa niedostępną i mówi o tym.
+
+**Co jeszcze nie działa:** publikacja dla kilku osób (F08).
 
 ## Dokumentacja
 - Brief, prototyp i testy prototypu: docs/brief.md, prototyp/prototyp_v4.html, docs/wnioski-z-testow.md

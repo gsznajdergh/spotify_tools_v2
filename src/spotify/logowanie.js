@@ -53,12 +53,24 @@ export const ADRES_POWROTU_DOMYSLNY = 'http://127.0.0.1:5173/';
  */
 export const UPRAWNIENIA_ODSLUCHU = ['streaming', 'user-modify-playback-state', 'user-read-email'];
 
+/**
+ * Uprawnienia do Polubionych utworów — dochodzą w karcie F09 (docs/plan.md
+ * 2.13, D17). Odczyt obsługuje `GET /me/tracks` i `GET /me/library/contains`,
+ * zmiana — `PUT` i `DELETE /me/library`.
+ *
+ * Spotify nadaje uprawnienia tylko przy logowaniu, więc sesja sprzed tej karty
+ * ich nie ma: trzeba się wylogować i zalogować ponownie (D17). Odmowa odczytu
+ * Polubionych w takiej sesji ma na E1 własny komunikat (`src/main.js`).
+ */
+export const UPRAWNIENIA_BIBLIOTEKI = ['user-library-read', 'user-library-modify'];
+
 export const UPRAWNIENIA = [
   'playlist-read-private',
   'playlist-read-collaborative',
   'playlist-modify-private',
   'playlist-modify-public',
   'user-read-private',
+  ...UPRAWNIENIA_BIBLIOTEKI,
   ...UPRAWNIENIA_ODSLUCHU,
 ];
 
@@ -228,6 +240,7 @@ export function czyMaUprawnienie(nazwa) {
 export function czyMaUprawnieniaOdsluchu() {
   return UPRAWNIENIA_ODSLUCHU.every(czyMaUprawnienie);
 }
+
 
 /**
  * Token dostępu dla Web Playback SDK (karta F07).

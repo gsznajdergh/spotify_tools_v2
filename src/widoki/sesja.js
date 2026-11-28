@@ -67,6 +67,15 @@ export function stopka({ logo = false } = {}) {
 export const KOMUNIKAT_ZAPISANO = 'Zapisano. Utwór został zastąpiony.';
 
 /**
+ * Wybrana wersja była już w Polubionych — aplikacja usunęła tylko niedostępną
+ * (A19, F09-KA5). Tekst przepisany z A19 co do znaku.
+ *
+ * Stoi tu, a nie w `e4.js`, bo pokazuje go ekran, na który wracamy po zapisie —
+ * tak samo jak komunikat o udanej zamianie.
+ */
+export const KOMUNIKAT_WERSJA_JUZ_POLUBIONA = 'Ta wersja była już w Polubionych — usunięto tylko niedostępną.';
+
+/**
  * Toast — jedyny komunikat, który w tej aplikacji nie stoi w treści ekranu
  * (design.md, sekcja 6: „tylko komunikaty o sukcesie, biały z czarnym tekstem,
  * role=status”). Błędy są komunikatami w treści, nie toastami (sekcja 13).

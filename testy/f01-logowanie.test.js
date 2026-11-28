@@ -99,24 +99,28 @@ describe('F01 · adres logowania i uprawnienia (docs/plan.md D1, D17)', () => {
 
     expect(poproszone.sort()).toEqual([...UPRAWNIENIA].sort());
     // 5 z F01 + 3 z karty F07 (`streaming`, `user-modify-playback-state`,
-    // `user-read-email`). Zmiana zapowiedziana w D17 („`streaming` w F07”);
-    // drugie wymaga `PUT /me/player/play` (D36f), trzecie — SDK (D39f,
-    // decyzja właściciela 28.11.2026). Że e-mail nie trafia do danych konta,
-    // pilnuje test „bez e-maila” niżej.
-    expect(poproszone).toHaveLength(8);
+    // `user-read-email`) + 2 z karty F09 (`user-library-read`,
+    // `user-library-modify`). Każda z tych zmian jest zapowiedziana w D17
+    // („`user-library-*` dochodzi w F09, a `streaming` w F07”): to ta sama
+    // droga, którą liczba przeszła z 7 na 8 w karcie F07 (D39f). Że e-mail nie
+    // trafia do danych konta, pilnuje test „bez e-maila” niżej.
+    expect(poproszone).toHaveLength(10);
   });
 
-  it('nie prosi o bibliotekę ani inne uprawnienia do odtwarzania (biblioteka dochodzi w F09)', async () => {
+  it('nie prosi o historię słuchania ani o odczyt stanu odtwarzania', async () => {
     const scope = new URL(await przygotujLogowanie()).searchParams.get('scope') ?? '';
 
     // `streaming`, `user-modify-playback-state` i `user-read-email` wyszły
-    // z tej listy w karcie F07 (D36f, D39f). Reszta zostaje zakazana.
+    // z tej listy w karcie F07 (D36f, D39f), a `user-library-read`
+    // i `user-library-modify` w karcie F09 — Polubione utwory bez nich nie
+    // działają (D17). Reszta zostaje zakazana: aplikacja nie czyta historii
+    // słuchania ani nie steruje cudzymi urządzeniami (plan 2.13).
     for (const nadmiarowe of [
-      'user-library-read',
-      'user-library-modify',
       'user-read-recently-played',
       'user-top-read',
       'user-read-playback-state',
+      'user-follow-read',
+      'ugc-image-upload',
     ]) {
       expect(scope).not.toContain(nadmiarowe);
     }

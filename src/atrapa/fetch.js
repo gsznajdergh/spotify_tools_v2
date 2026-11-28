@@ -42,6 +42,9 @@ const UPRAWNIENIA_ATRAPY = [
   'playlist-modify-private',
   'playlist-modify-public',
   'user-read-private',
+  // Polubione utwory — dochodzą w karcie F09 (docs/plan.md 2.13, D17).
+  'user-library-read',
+  'user-library-modify',
   'streaming',
   'user-modify-playback-state',
   'user-read-email',
@@ -122,12 +125,24 @@ export function wlaczAtrape({ uzytkownik = 'uzytkownik-a', dane = daneStartowe()
     /** Uprawnienia w odpowiedzi tokenu; `null` = komplet (`UPRAWNIENIA_ATRAPY`). */
     uprawnienia: null,
 
-    /** Uzbraja scenariusz błędu. `razy: 1` = tylko następne zapytanie. */
-    scenariusz(nazwa, { razy = Infinity, sciezka = null, playlista = null } = {}) {
+    /**
+     * Uzbraja scenariusz błędu. `razy: 1` = tylko następne zapytanie.
+     *
+     * `metoda` dołożona w karcie F09: zapis w Polubionych idzie dwoma
+     * zapytaniami na TEN SAM adres `/v1/me/library` — `PUT` dodaje wybraną
+     * wersję, `DELETE` usuwa niedostępną. Bez tego filtra nie da się oblać
+     * tylko drugiego z nich, a właśnie tego wymaga F09-KA4 (stan z A18).
+     * Filtr jest opcjonalny, więc scenariusze z kart F00–F07 działają bez zmian.
+     */
+    scenariusz(nazwa, {
+      razy = Infinity, sciezka = null, playlista = null, metoda = null,
+    } = {}) {
       if (!SCENARIUSZE.includes(nazwa)) {
         throw new Error(`Atrapa nie zna scenariusza „${nazwa}”. Dostępne: ${SCENARIUSZE.join(', ')}`);
       }
-      atrapa.scenariusze.push({ nazwa, razy, sciezka, playlista });
+      atrapa.scenariusze.push({
+        nazwa, razy, sciezka, playlista, metoda: metoda ? metoda.toUpperCase() : null,
+      });
       return atrapa;
     },
 
@@ -162,6 +177,7 @@ export function wlaczAtrape({ uzytkownik = 'uzytkownik-a', dane = daneStartowe()
       if (s.razy <= 0) continue;
       if (s.sciezka && !ctx.sciezka.includes(s.sciezka)) continue;
       if (s.playlista && ctx.idPlaylisty !== s.playlista) continue;
+      if (s.metoda && ctx.metoda !== s.metoda) continue;
       s.razy -= 1;
       return s.nazwa;
     }

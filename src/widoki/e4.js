@@ -37,7 +37,11 @@
  * nieaktywne, a nad listą stoi informacja (A14). Stan daje
  * `src/spotify/odtwarzacz.js`. Odsłuch nie zmienia wyboru i nic nie zapisuje (N1).
  *
- * Czego tu nie ma: informacji dla Polubionych (F09).
+ * Karta F09 dokłada trzy rzeczy dla Polubionych utworów: informację z A17 nad
+ * listą wersji (zapis przenosi wersję na górę listy, nie na numer starej),
+ * komunikat z A18 z przyciskiem, który usuwa TYLKO niedostępny utwór, oraz
+ * — po zapisie w przypadku A19 — komunikat na ekranie, z którego użytkownik
+ * przyszedł (stoi w `sesja.js` razem z komunikatem o udanym zapisie).
  *
  * Widok zwraca HTML jako tekst i nie dotyka DOM — testy nie potrzebują
  * przeglądarki.
@@ -93,6 +97,28 @@ function opisPozycji(numery = []) {
   if (lista.length === 1) return `pozycję ${lista[0]}`;
   return `pozycje ${lista.slice(0, -1).join(', ')} i ${lista[lista.length - 1]}`;
 }
+
+/**
+ * Informacja dla Polubionych utworów, pokazywana przed zapisem (A17, karta F09
+ * punkt 4).
+ *
+ * Tekst jest bezwarunkowy: Faza A sprawdziła, że daty polubienia nie da się
+ * ustawić — Spotify wpisuje `added_at` samo — więc nowa wersja zawsze ląduje na
+ * górze listy (docs/plan.md 2.11, A17 rozstrzygnięte na NIE).
+ */
+export const INFORMACJA_POLUBIONE = 'W Polubionych utworach nowa wersja pojawi się na górze listy.';
+
+/**
+ * Dodanie przeszło, usunięcie niedostępnej nie — stan z A18 (F09-KA4).
+ *
+ * Tekst jest przepisany z A18 co do znaku. Przycisk obok niego usuwa TYLKO
+ * niedostępny utwór: wybrana wersja już w Polubionych stoi, więc dodanie jej
+ * drugi raz byłoby błędem.
+ */
+export const KOMUNIKAT_NIEUSUNIETY_UTWOR = 'Nowa wersja została dodana, ale nie udało się usunąć starej. Spróbuj ponownie.';
+
+/** Napis przycisku ponowienia przy komunikacie z A18. */
+export const ETYKIETA_USUN_NIEDOSTEPNY = 'Usuń starą wersję';
 
 /** Playlista zmieniła się od wczytania — nie zapisujemy niczego (F06-KA4, A5). */
 export const KOMUNIKAT_PLAYLISTA_ZMIENIONA = 'Playlista zmieniła się w międzyczasie. Sprawdź, czy utwór nadal stoi na tej pozycji.';
@@ -220,6 +246,9 @@ export function widokE4({
     premium: konto?.premium === true,
     uprawnieniaOdsluchu,
     odsluch: odsluch ?? PUSTY_ODSLUCH,
+    // Polubione rozpoznajemy po rodzaju z modelu danych (specyfikacja sekcja 6),
+    // nie po identyfikatorze — widok nie musi znać stałej z `biblioteka.js`.
+    polubione: playlista?.rodzaj === 'polubione',
   })}`,
   });
 }
@@ -267,6 +296,7 @@ function ekran({ konto, playlista, skad, tresc: trescEkranu }) {
 function tresc({
   wersje, tryb, szukanie, blad, wybrana, powrot, zapisywanie = false, bladZapisu = null,
   premium = false, uprawnieniaOdsluchu = true, odsluch = PUSTY_ODSLUCH,
+  polubione = false,
 }) {
   if (szukanie) {
     return `
@@ -319,18 +349,35 @@ function tresc({
   // Przy braku połączenia specyfikacja (sekcja 9) wymaga przycisku „Spróbuj
   // ponownie” — tutaj powtarza on zapis, nie wyszukiwanie (znalezisko Z4
   // z weryfikacji Fazy C).
+  //
+  // Karta F09: stan z A18 ma własne działanie ponowienia — „Usuń starą wersję”
+  // usuwa tylko niedostępny utwór, bo wybrana wersja już w Polubionych stoi.
+  // Niesie je `bladZapisu.akcja`; bez niego wszystko działa jak w F06.
+  const akcjaPonowienia = bladZapisu?.akcja
+    ?? (bladZapisu?.ponowienie ? 'zapisz-zamiane' : null);
+
   const komunikatZapisu = bladZapisu
     ? komunikat(
       bladZapisu.wariant === 'ostrzezenie' ? 'ostrzezenie' : 'blad',
       bladZapisu.komunikat ?? KOMUNIKAT_BLEDU_ZAPISU,
       bladZapisu.wariant === 'ostrzezenie' ? 'status' : 'alert',
-      bladZapisu.ponowienie ? 'zapisz-zamiane' : null,
+      akcjaPonowienia,
+      null,
+      bladZapisu.etykieta ?? 'Spróbuj ponownie',
     )
+    : '';
+
+  // Informacja z A17 stoi nad listą wersji, tak jak informacja o odsłuchu
+  // (design.md sekcja 13: „Komunikat w treści — informacja”). Pokazujemy ją
+  // przed zapisem, więc zostaje na ekranie także po nieudanym zapisie.
+  const informacjaPolubionych = polubione
+    ? komunikat('informacja', INFORMACJA_POLUBIONE, 'status')
     : '';
 
   return `
       ${ostrzezenie}
       ${informacjaOdsluchu}
+      ${informacjaPolubionych}
       ${listaWersji(wersje, wybrana, { odsluchMozliwy, odsluch, zapisywanie })}
       ${komunikatZapisu}
       ${przyciski({

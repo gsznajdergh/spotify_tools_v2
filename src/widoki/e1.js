@@ -12,8 +12,15 @@
  * z 25.11.2026 (docs/plan.md 2.16). Cudzych obserwowanych nie ma na liście;
  * kafelek bez liczby utworów z dopiskiem z A2 zostaje w kodzie, bo widok musi
  * sobie poradzić z playlistą bez liczby utworów (tak ją oddaje Spotify)
- * i sprawdza to test F00-KA1. Kafelek „Polubione utwory” na początku listy
- * i ich udział w liczniku dochodzą w karcie F09.
+ * i sprawdza to test F00-KA1.
+ *
+ * Karta F09 dołożyła kafelek „Polubione utwory”. Widok nie wie o nim nic
+ * szczególnego: Polubione przychodzą tu jako zwykły element listy playlist
+ * (`rodzaj: 'polubione'`, zawsze do edycji), a o tym, że stoją na początku,
+ * decyduje kolejność listy składanej w `src/main.js`. Ich niedostępne utwory
+ * liczą się do licznika tą samą funkcją co playlisty (F09-KA1). Jedyny wyjątek
+ * w widoku: Polubione bez ani jednego utworu nie są linkiem, bo nie ma czego
+ * pokazać na E2 (F09-KA6).
  *
  * Karta F03 zrobiła kafelki klikalnymi: każdy jest linkiem na E2 pod adresem
  * `#playlista/<id>` (uwaga właściciela z 25.11.2026, docs/plan.md sekcja 9),
@@ -176,7 +183,10 @@ function kafelek(playlista) {
   // Kafelek prowadzi na E2 (karta F03 punkt 1). Zwykły link, a nie przycisk:
   // działa Ctrl+klik i „otwórz w nowej karcie”, a router i tak słucha zmiany
   // adresu. Cudzej playlisty nie otwieramy — nie ma czego na niej pokazać (A2).
-  const tresc = cudza
+  // Pustych Polubionych też nie: kafelek pokazuje „0 utworów” i nie otwiera E2
+  // (F09-KA6). Pustej playlisty to nie dotyczy — tam E2 ma własny stan pusty
+  // („Ta playlista jest pusta.”), a karta mówi tylko o Polubionych.
+  const tresc = cudza || czyPustePolubione(playlista)
     ? srodek
     : `<a class="karta__link" href="#playlista/${tekst(playlista.id)}">${srodek}
         </a>`;
@@ -185,6 +195,18 @@ function kafelek(playlista) {
       <li class="karta ${cudza ? 'karta--cudza' : ''}" data-playlista="${tekst(playlista.id)}">
         ${tresc}
       </li>`;
+}
+
+/**
+ * Czy to Polubione utwory bez ani jednego utworu — wtedy kafelek nie jest
+ * linkiem (F09-KA6).
+ *
+ * Rodzaju sprawdzamy po polu z modelu danych (specyfikacja sekcja 6), nie po
+ * identyfikatorze: widok nie powinien znać stałej z `biblioteka.js`.
+ */
+export function czyPustePolubione(playlista) {
+  if (playlista?.rodzaj !== 'polubione') return false;
+  return iloscUtworow(playlista) === 0;
 }
 
 /**
