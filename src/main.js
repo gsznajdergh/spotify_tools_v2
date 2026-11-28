@@ -467,7 +467,14 @@ export function wybierzWersje(element, klucz) {
  */
 export function komunikatZapisu(powod) {
   if (powod instanceof BladNiedokonczonejZamiany) {
-    return { komunikat: komunikatNiedokonczonejZamiany(powod.numery), wariant: 'blad' };
+    return {
+      komunikat: komunikatNiedokonczonejZamiany(powod.numery),
+      wariant: 'blad',
+      // Przycisk „Spróbuj ponownie” należy do komunikatu o braku połączenia
+      // bezwarunkowo (sekcja 9) — także wtedy, gdy zamiana zatrzymała się
+      // już po dodaniu nowej wersji (znalezisko Z14).
+      ponowienie: powod.przyczyna instanceof BladPolaczenia,
+    };
   }
   if (powod instanceof BladZablokowanegoZapisu) return { komunikat: powod.message, wariant: 'blad' };
   if (powod instanceof BladPolaczenia) {

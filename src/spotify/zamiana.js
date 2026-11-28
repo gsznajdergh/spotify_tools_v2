@@ -68,6 +68,13 @@ export class BladNiedokonczonejZamiany extends BladSpotify {
     this.name = 'BladNiedokonczonejZamiany';
     /** Numery pozycji, na których stoi teraz nowa wersja — do komunikatu. */
     this.numery = [...numery];
+    /**
+     * Błąd, który przerwał zamianę. Potrzebny poza tą klasą, bo przy braku
+     * połączenia komunikat musi dostać przycisk „Spróbuj ponownie”, nawet
+     * gdy zamiana zatrzymała się już po dodaniu (specyfikacja sekcja 9;
+     * znalezisko Z14 z trzeciej tury weryfikacji Fazy C).
+     */
+    this.przyczyna = powod;
   }
 }
 

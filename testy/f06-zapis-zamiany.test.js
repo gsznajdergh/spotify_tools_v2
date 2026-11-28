@@ -794,6 +794,61 @@ describe('F06-KA11 · dodanie przeszło, usunięcie nie — trzeci stan zapisu (
     expect(komunikatZapisu(powod).komunikat).not.toContain('Playlista jest bez zmian');
   });
 
+  it('brak połączenia po udanym dodaniu też dostaje przycisk „Spróbuj ponownie”', async () => {
+    const playlisty = await wczytane();
+    const playlista = playlistaPoNazwie(playlisty, 'Poranek');
+    const utwor = pozycja(playlista, 12).utwor;
+    const wersja = await pierwszaWersja(utwor);
+
+    // Połączenie zrywa się dopiero na usuwaniu, czyli po dodaniu nowej wersji.
+    const atrapaFetch = globalThis.fetch;
+    globalThis.fetch = async (zasob, opcje = {}) => {
+      if ((opcje.method ?? 'GET').toUpperCase() === 'DELETE') throw new TypeError('Failed to fetch');
+      return atrapaFetch(zasob, opcje);
+    };
+    let powod = null;
+    try {
+      await zapiszZamiane({
+        playlista, utwor, adresWybranej: kluczWersji(wersja), odczekaj: async () => {},
+      });
+    } catch (e) {
+      powod = e;
+    }
+    globalThis.fetch = atrapaFetch;
+
+    // Komunikat mówi o trzecim stanie, bo playlista jest zmieniona (F06-KA11),
+    // ale przycisk z sekcji 9 specyfikacji należy się i tutaj (znalezisko Z14).
+    expect(powod).toBeInstanceOf(BladNiedokonczonejZamiany);
+    const opis = komunikatZapisu(powod);
+    expect(opis.komunikat).toContain('sprawdź pozycję 12');
+    expect(opis.ponowienie).toBe(true);
+
+    const html = widokE4({
+      playlista, numer: 12, utwor, skad: 'e2', wersje: [wersja], wybrana: kluczWersji(wersja), bladZapisu: opis,
+    });
+    expect(html).toMatch(/data-akcja="zapisz-zamiane"[^>]*>\s*Spróbuj ponownie/);
+  });
+
+  it('inne błędy zapisu nie dostają przycisku „Spróbuj ponownie”', async () => {
+    const playlisty = await wczytane();
+    const playlista = playlistaPoNazwie(playlisty, 'Poranek');
+    const utwor = pozycja(playlista, 12).utwor;
+    const wersja = await pierwszaWersja(utwor);
+
+    const przywroc = zepsujUsuwanie();
+    let powod = null;
+    try {
+      await zapiszZamiane({
+        playlista, utwor, adresWybranej: kluczWersji(wersja), odczekaj: async () => {},
+      });
+    } catch (e) {
+      powod = e;
+    }
+    przywroc();
+
+    expect(komunikatZapisu(powod).ponowienie).toBeFalsy();
+  });
+
   it('komunikat odmienia „pozycję” według liczby pozycji, tak jak opisuje karta', () => {
     expect(komunikatNiedokonczonejZamiany([12])).toContain('sprawdź pozycję 12');
     expect(komunikatNiedokonczonejZamiany([15, 26])).toContain('sprawdź pozycje 15 i 26');
