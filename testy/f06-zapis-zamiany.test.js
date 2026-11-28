@@ -794,6 +794,12 @@ describe('F06-KA11 · dodanie przeszło, usunięcie nie — trzeci stan zapisu (
     expect(komunikatZapisu(powod).komunikat).not.toContain('Playlista jest bez zmian');
   });
 
+  it('komunikat odmienia „pozycję” według liczby pozycji, tak jak opisuje karta', () => {
+    expect(komunikatNiedokonczonejZamiany([12])).toContain('sprawdź pozycję 12');
+    expect(komunikatNiedokonczonejZamiany([15, 26])).toContain('sprawdź pozycje 15 i 26');
+    expect(komunikatNiedokonczonejZamiany([3, 7, 9])).toContain('sprawdź pozycje 3, 7 i 9');
+  });
+
   it('gdy nie zdąży dodać nic, komunikat mówi o playliście bez zmian', async () => {
     const playlisty = await wczytane();
     const playlista = playlistaPoNazwie(playlisty, 'Poranek');
