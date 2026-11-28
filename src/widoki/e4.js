@@ -148,7 +148,13 @@ export const ETYKIETA_WYBRANO = '✓ Wybrano';
 /** Identyfikator informacji o odsłuchu — wiążemy ją z nieaktywnymi ▶. */
 const ID_INFORMACJI_ODSLUCHU = 'informacja-odsluch';
 
-const PUSTY_ODSLUCH = {
+/**
+ * Stan „nic nie gra”. Eksportowany razem z `przyciskOdsluchu`,
+ * `pasekOdtwarzacza` i `informacjaOdsluchu`, bo od 28.11.2026 (prośba
+ * właściciela) E2 pokazuje odsłuch dokładnie tak samo jak E4 — jeden kod,
+ * jeden wygląd.
+ */
+export const PUSTY_ODSLUCH = {
   adresUtworu: null, odtwarza: false, wstrzymany: false, wystartowal: false,
   pozycjaMs: 0, dlugoscMs: 0, przewijanie: false, blad: null,
 };
@@ -331,15 +337,6 @@ function tresc({
   // F07 — pomaga ponowne logowanie, więc stoi przy niej przycisk (prototyp v5).
   // Reszta E4 — wybór, „Zapisz”, album i rok — działa normalnie (A13, A14).
   const odsluchMozliwy = premium && uprawnieniaOdsluchu;
-  let informacjaOdsluchu = '';
-  if (!premium) {
-    informacjaOdsluchu = komunikat('informacja', KOMUNIKAT_BRAK_PREMIUM, 'status', null, ID_INFORMACJI_ODSLUCHU);
-  } else if (!uprawnieniaOdsluchu) {
-    informacjaOdsluchu = komunikat(
-      'informacja', KOMUNIKAT_BRAK_UPRAWNIEN_ODSLUCHU, 'status', 'zaloguj-ponownie',
-      ID_INFORMACJI_ODSLUCHU, ETYKIETA_ZALOGUJ_PONOWNIE,
-    );
-  }
 
   const wybranaIstnieje = wersje.some((w) => kluczWersji(w) === wybrana);
 
@@ -376,7 +373,7 @@ function tresc({
 
   return `
       ${ostrzezenie}
-      ${informacjaOdsluchu}
+      ${informacjaOdsluchu({ premium, uprawnieniaOdsluchu })}
       ${informacjaPolubionych}
       ${listaWersji(wersje, wybrana, { odsluchMozliwy, odsluch, zapisywanie })}
       ${komunikatZapisu}
@@ -388,6 +385,26 @@ function tresc({
         zapisywanie,
       })}
       ${pasekOdtwarzacza(wersje, odsluch)}`;
+}
+
+/**
+ * Informacja o odsłuchu nad listą: brak Premium albo brak uprawnień do
+ * odtwarzania (karta F07 punkty 8–9). Pusta, gdy odsłuch jest możliwy.
+ * `tekstUprawnien` pozwala E2 mówić o „utworach”, a nie o „wersjach”.
+ */
+export function informacjaOdsluchu({
+  premium = false, uprawnieniaOdsluchu = true, tekstUprawnien = KOMUNIKAT_BRAK_UPRAWNIEN_ODSLUCHU,
+} = {}) {
+  if (!premium) {
+    return komunikat('informacja', KOMUNIKAT_BRAK_PREMIUM, 'status', null, ID_INFORMACJI_ODSLUCHU);
+  }
+  if (!uprawnieniaOdsluchu) {
+    return komunikat(
+      'informacja', tekstUprawnien, 'status', 'zaloguj-ponownie',
+      ID_INFORMACJI_ODSLUCHU, ETYKIETA_ZALOGUJ_PONOWNIE,
+    );
+  }
+  return '';
 }
 
 /** Klucz wiersza wyboru: adres utworu, a gdy go nie ma — identyfikator. */
@@ -476,7 +493,7 @@ function wierszWersji(wersja, nr, wybrana, { odsluchMozliwy = false, odsluch = P
  * Nazwa dostępna zawiera tytuł i album, bo na liście stoi do pięciu wersji
  * tego samego utworu (prototyp v5).
  */
-function przyciskOdsluchu({ adresOdsluchu, tytul, album, odsluchMozliwy, gra, wstrzymana }) {
+export function przyciskOdsluchu({ adresOdsluchu, tytul, album, odsluchMozliwy, gra, wstrzymana }) {
   if (!adresOdsluchu) return '<span class="przycisk-odsluch przycisk-odsluch--brak" aria-hidden="true"></span>';
 
   const etykieta = gra ? ETYKIETA_PAUZA : wstrzymana ? ETYKIETA_WZNOW : ETYKIETA_ODSLUCHAJ;
@@ -498,7 +515,7 @@ function przyciskOdsluchu({ adresOdsluchu, tytul, album, odsluchMozliwy, gra, ws
  * odświeża je co pół sekundy bez przerysowania ekranu — inaczej przeciągany
  * suwak uciekałby spod palca.
  */
-function pasekOdtwarzacza(wersje, odsluch) {
+export function pasekOdtwarzacza(wersje, odsluch) {
   if (!odsluch?.odtwarza || !odsluch.adresUtworu) return '';
   const wersja = wersje.find((w) => w.adres === odsluch.adresUtworu);
   if (!wersja) return '';

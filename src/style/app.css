@@ -460,6 +460,82 @@ a.sciezka__poziom:focus-visible {
 .stan-pusty__tresc { margin: 0; color: var(--color-text-subdued); }
 
 
+/* Wiersz z przełącznikiem stoi pod paskiem akcji, pod „Utwory niedostępne”
+   (uwaga właściciela z 28.11.2026). Pasek ma pod sobą 24 px, więc wiersz
+   podciąga się o 8 px, żeby przełącznik należał wizualnie do przycisku. */
+.filtr-playlist {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-6);
+}
+
+/* --- Przełącznik „Tylko playlisty z niedostępnymi utworami” (E1, karta F02 punkt 5) ---
+ * Natywne pole wyboru schowane pod torem 36×20 px. Wyłączony: szary tor
+ * z obramowaniem; włączony: biały tor i ciemna gałka — jak aktywny chip
+ * (design.md sekcja 6). Zieleń zostaje dla „Utwory niedostępne” (DEC-21). */
+
+.przelacznik {
+  align-items: center;
+  cursor: pointer;
+  display: inline-flex;
+  gap: var(--space-3);
+  position: relative;
+}
+
+.przelacznik__pole {
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  position: absolute;
+  width: 1px;
+}
+
+.przelacznik__tor {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  flex: none;
+  height: 20px;
+  position: relative;
+  transition: background var(--ease-fast), border-color var(--ease-fast);
+  width: 36px;
+}
+
+.przelacznik__tor::after {
+  background: var(--color-text-subdued);
+  border-radius: 50%;
+  content: "";
+  height: 14px;
+  left: 2px;
+  position: absolute;
+  top: 2px;
+  transition: transform var(--ease-fast), background var(--ease-fast);
+  width: 14px;
+}
+
+.przelacznik__pole:checked + .przelacznik__tor {
+  background: var(--color-text);
+  border-color: var(--color-text);
+}
+
+.przelacznik__pole:checked + .przelacznik__tor::after {
+  background: var(--color-bg);
+  transform: translateX(16px);
+}
+
+.przelacznik__pole:focus-visible + .przelacznik__tor {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.przelacznik__napis { color: var(--color-text-subdued); }
+.przelacznik:hover .przelacznik__napis,
+.przelacznik__pole:checked ~ .przelacznik__napis { color: var(--color-text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .przelacznik__tor,
+  .przelacznik__tor::after { transition: none; }
+}
+
+
 /* --- Kafelek playlisty jako link na E2 (karta F03 punkt 1) --- */
 
 .karta__link {
@@ -489,7 +565,8 @@ a.sciezka__poziom:focus-visible {
   border-radius: var(--radius-xs);
   display: grid;
   gap: var(--space-4);
-  grid-template-columns: 40px minmax(0, 3fr) minmax(0, 2fr) 56px 104px;
+  /* Pierwsza kolumna to ▶ (odsłuch na E2 od 28.11.2026, jak na E4). */
+  grid-template-columns: 44px 40px minmax(0, 3fr) minmax(0, 2fr) 56px minmax(104px, 140px);
   min-height: 56px;
   padding: var(--space-2) var(--space-4);
 }
@@ -543,6 +620,11 @@ a.sciezka__poziom:focus-visible {
 .wiersz__rok { font-variant-numeric: tabular-nums; }
 
 .wiersz__akcja { text-align: right; }
+
+/* Odsłuch na E2: przycisk ▶ i stan z E4 (karta F07, prototyp v5). */
+.wiersz__odsluch { display: inline-flex; }
+.wiersz--gra .wiersz__nazwa { color: var(--color-accent); }
+.wiersz__akcja .wersja__stan { font-size: var(--text-meta); }
 
 /*
  * Utwór niedostępny (design.md sekcja 6, zmiana z 23.11.2026):
@@ -995,7 +1077,7 @@ a.sciezka__poziom:focus-visible {
 
 /* Na wąskim ekranie kolumny schodzą pod siebie — nic się nie ucina. */
 @media (max-width: 720px) {
-  .wiersz { grid-template-columns: 32px minmax(0, 1fr) 104px; }
+  .wiersz { grid-template-columns: 44px 32px minmax(0, 1fr) minmax(88px, auto); }
   .wiersz__album,
   .wiersz__rok,
   .wiersz--naglowek { display: none; }

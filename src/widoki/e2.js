@@ -23,6 +23,13 @@
  * wyświetlania dużych list ustala plan). Ścieżka nawigacji jest przyklejona,
  * więc przy przewijaniu nie znika (W2).
  *
+ * Odsłuch (dopisany 28.11.2026 na prośbę właściciela): każdy dostępny utwór
+ * ma ▶ w pierwszej kolumnie, a po kliknięciu na dole ekranu pojawia się ten
+ * sam pasek odtwarzacza co na E4 (karta F07). Przycisk, pasek i informacja
+ * o Premium pochodzą z `e4.js`, żeby oba ekrany wyglądały i działały
+ * identycznie. Niedostępny utwór nie ma ▶ — Spotify go nie odtworzy; plik
+ * lokalny i odcinek podcastu też nie (A8). Odsłuch niczego nie zapisuje (N1).
+ *
  * Widok zwraca HTML jako tekst i nie dotyka DOM — testy nie potrzebują
  * przeglądarki.
  */
@@ -30,6 +37,19 @@
 import { RODZAJ_POZYCJI } from '../spotify/dostepnosc.js';
 import { naglowekKonta, stopka, toast } from './sesja.js';
 import { sciezka } from './sciezka.js';
+import {
+  ETYKIETA_ODTWARZANIE,
+  ETYKIETA_WSTRZYMANO,
+  KOMUNIKAT_BLEDU_ODSLUCHU,
+  PUSTY_ODSLUCH,
+  informacjaOdsluchu,
+  pasekOdtwarzacza,
+  przyciskOdsluchu,
+} from './e4.js';
+
+/** Sesja bez uprawnień do odtwarzania — wersja E2, mówi o utworach. */
+export const KOMUNIKAT_BRAK_UPRAWNIEN_ODSLUCHU_E2 = 'Aby odsłuchiwać utwory w aplikacji, zaloguj się ponownie — '
+  + 'potrzebne jest uprawnienie do odtwarzania.';
 
 /** Komunikat z A2 — ten sam tekst co dopisek na kafelku E1. */
 export const KOMUNIKAT_CUDZA = 'Playlista innej osoby — nie można jej sprawdzić';
@@ -43,8 +63,12 @@ export const KOMUNIKAT_BRAK = 'Nie znaleźliśmy tej playlisty.';
  *   razem z `pozycje` (model danych: specyfikacja, sekcja 6)
  * @param {object|null} opcje.konto — dane konta do paska z „Wyloguj”
  * @param {string|null} opcje.sukces — komunikat po udanej zamianie (karta F06)
+ * @param {object|null} opcje.odsluch — stan z `stanOdsluchu()` (karta F07)
+ * @param {boolean} opcje.uprawnieniaOdsluchu — czy sesja ma `streaming`
  */
-export function widokE2({ playlista = null, konto = null, sukces = null } = {}) {
+export function widokE2({
+  playlista = null, konto = null, sukces = null, odsluch = null, uprawnieniaOdsluchu = true,
+} = {}) {
   if (!playlista) {
     return ekran({
       konto,
@@ -80,10 +104,17 @@ export function widokE2({ playlista = null, konto = null, sukces = null } = {}) 
     });
   }
 
+  const premium = konto?.premium === true;
+  const stanOdsluchu = odsluch ?? PUSTY_ODSLUCH;
+  const odsluchMozliwy = premium && uprawnieniaOdsluchu;
+
   return ekran({
     konto,
     nazwa: playlista.nazwa,
-    tresc: lista(playlista, pozycje),
+    tresc: `
+    ${informacjaOdsluchu({ premium, uprawnieniaOdsluchu, tekstUprawnien: KOMUNIKAT_BRAK_UPRAWNIEN_ODSLUCHU_E2 })}
+    ${lista(playlista, pozycje, { odsluchMozliwy, odsluch: stanOdsluchu })}
+    ${pasekOdtwarzacza(pozycje.map((p) => p.utwor).filter(Boolean), stanOdsluchu)}`,
     sukces,
   });
 }
@@ -111,11 +142,12 @@ function komunikat(tresc) {
       </div>`;
 }
 
-function lista(playlista, pozycje) {
-  const wiersze = pozycje.map((pozycja) => wiersz(playlista, pozycja)).join('\n');
+function lista(playlista, pozycje, odsluchOpcje = {}) {
+  const wiersze = pozycje.map((pozycja) => wiersz(playlista, pozycja, odsluchOpcje)).join('\n');
   return `
     <div class="lista-utworow">
       <div class="wiersz wiersz--naglowek" aria-hidden="true">
+        <span class="wiersz__odsluch"></span>
         <span class="wiersz__numer">#</span>
         <span class="wiersz__tytul">Tytuł</span>
         <span class="wiersz__album">Album</span>
@@ -128,7 +160,7 @@ function lista(playlista, pozycje) {
     </div>`;
 }
 
-function wiersz(playlista, pozycja) {
+function wiersz(playlista, pozycja, { odsluchMozliwy = false, odsluch = PUSTY_ODSLUCH } = {}) {
   const utwor = pozycja.utwor ?? {};
   const zwyklyUtwor = pozycja.rodzaj === RODZAJ_POZYCJI.UTWOR;
   // Plik lokalny i odcinek podcastu zostają zwykłym wierszem bez „Zamień” (A8).
@@ -152,8 +184,31 @@ function wiersz(playlista, pozycja) {
                 aria-label="Zamień: ${tytul} — ${wykonawca}">Zamień</button>`
     : '';
 
+  // ▶ tylko przy utworze, który Spotify odtworzy: zwykły, dostępny, z adresem.
+  const adresOdsluchu = zwyklyUtwor && !niedostepny && utwor.adres ? utwor.adres : null;
+  const taPozycja = adresOdsluchu !== null && odsluch?.adresUtworu === adresOdsluchu;
+  const odsluchiwana = taPozycja && Boolean(odsluch?.odtwarza);
+  const gra = odsluchiwana && !odsluch?.wstrzymany;
+  const wstrzymana = odsluchiwana && Boolean(odsluch?.wstrzymany);
+  const bladOdsluchu = taPozycja && Boolean(odsluch?.blad);
+
+  // Stan odsłuchu stoi w kolumnie akcji — dostępny utwór nie ma tam „Zamień”.
+  let stan = '';
+  if (bladOdsluchu) stan = `<span class="wersja__stan wersja__stan--blad" role="alert">${KOMUNIKAT_BLEDU_ODSLUCHU}</span>`;
+  else if (wstrzymana) stan = `<span class="wersja__stan wersja__stan--odsluch">${ETYKIETA_WSTRZYMANO}</span>`;
+  else if (gra) stan = `<span class="wersja__stan wersja__stan--odsluch" role="status">${ETYKIETA_ODTWARZANIE}</span>`;
+
+  const przycisk = przyciskOdsluchu({
+    adresOdsluchu, tytul, album, odsluchMozliwy, gra, wstrzymana,
+  });
+
+  const klasy = ['wiersz'];
+  if (niedostepny) klasy.push('wiersz--niedostepny');
+  if (odsluchiwana) klasy.push('wiersz--gra');
+
   return `
-        <li class="wiersz${niedostepny ? ' wiersz--niedostepny' : ''}" data-numer="${pozycja.numer}">
+        <li class="${klasy.join(' ')}" data-numer="${pozycja.numer}">
+          <span class="wiersz__odsluch">${przycisk}</span>
           <span class="wiersz__numer">${pozycja.numer}</span>
           <span class="wiersz__tytul">
             <span class="wiersz__nazwa">${tytul}</span>${etykieta}
@@ -161,7 +216,7 @@ function wiersz(playlista, pozycja) {
           </span>
           <span class="wiersz__album">${album}</span>
           <span class="wiersz__rok">${rok}</span>
-          <span class="wiersz__akcja">${zamien}</span>
+          <span class="wiersz__akcja">${zamien || stan}</span>
         </li>`;
 }
 

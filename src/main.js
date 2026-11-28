@@ -149,6 +149,12 @@ export async function wczytajPlaylistyDoSzkieletu() {
   return { konto, playlisty };
 }
 
+/**
+ * Czy przełącznik „Tylko playlisty z niedostępnymi utworami” startuje
+ * zaznaczony (karta F02 punkt 5, prośba właściciela z 28.11.2026).
+ */
+export const FILTR_E1_DOMYSLNIE = true;
+
 /** Stan ekranu E1 między odrysowaniami (karta F02). */
 const stanE1 = {
   /**
@@ -161,6 +167,12 @@ const stanE1 = {
   licznik: 0,
   wczytywanie: null,
   blad: null,
+  /**
+   * Przełącznik „Tylko playlisty z niedostępnymi utworami” — domyślnie
+   * zaznaczony (karta F02 punkt 5, prośba właściciela z 28.11.2026). Trzymany
+   * tylko w pamięci strony: po przeładowaniu wraca do zaznaczonego.
+   */
+  tylkoZNiedostepnymi: FILTR_E1_DOMYSLNIE,
 };
 
 /**
@@ -187,6 +199,18 @@ export function zapomnijStanE1() {
   stanE1.licznik = 0;
   stanE1.wczytywanie = null;
   stanE1.blad = null;
+  stanE1.tylkoZNiedostepnymi = FILTR_E1_DOMYSLNIE;
+}
+
+/**
+ * Przełącznik na E1 zmienił stan (karta F02 punkt 5). Tylko odrysowuje siatkę
+ * z tym, co już wczytane — nie pyta Spotify ponownie. Fokus wraca na
+ * przełącznik, bo odrysowanie podmienia cały HTML ekranu.
+ */
+export function ustawFiltrE1(element, tylkoZNiedostepnymi) {
+  stanE1.tylkoZNiedostepnymi = Boolean(tylkoZNiedostepnymi);
+  rysujE1(element);
+  element.querySelector?.('[data-akcja="tylko-niedostepne"]')?.focus();
 }
 
 /**
@@ -260,6 +284,13 @@ export function opiszBlad(powod) {
   return { sesjaWygasla: false, komunikat: 'Nie udało się wczytać playlist.' };
 }
 
+/**
+ * Adres E2 (`#playlista/<id>`), na którym ruszył odsłuch, albo `null`, gdy
+ * odsłuch ruszył na E4 albo nic nie gra. Odsłuch na E2 dopisany 28.11.2026
+ * na prośbę właściciela — działa tak samo jak na E4 (karta F07).
+ */
+let adresOdsluchuE2 = null;
+
 /** Wybiera widok na podstawie adresu z „#”. */
 export async function narysuj(element, adres = '#logowanie') {
   const trasa = adres.split('/')[0] || '#logowanie';
@@ -267,7 +298,14 @@ export async function narysuj(element, adres = '#logowanie') {
   // Każde wyjście z E4 zatrzymuje odsłuch — „Zapisz” (wraca na E2/E3),
   // „Anuluj” i ścieżka nawigacji chodzą tą samą drogą, przez zmianę adresu
   // (karta F07 punkt 5, F07-KA4). Pasek odtwarzacza znika razem z E4.
-  if (trasa !== '#zamiennik') await zatrzymajOdsluch();
+  // Tak samo z E2: odsłuch utworu z playlisty gra, dopóki użytkownik jest na
+  // tej playliście; „Zamień” (wejście na E4) i każde inne wyjście go zatrzymuje.
+  const zostawOdsluch = (trasa === '#zamiennik' && adresOdsluchuE2 === null)
+    || (trasa === '#playlista' && adresOdsluchuE2 !== null && adres === adresOdsluchuE2);
+  if (!zostawOdsluch) {
+    await zatrzymajOdsluch();
+    adresOdsluchuE2 = null;
+  }
 
   if (!czyZalogowany()) {
     element.innerHTML = widokE0({
@@ -295,11 +333,7 @@ export async function narysuj(element, adres = '#logowanie') {
     const czesci = adres.split('/');
 
     if (trasa === '#playlista') {
-      element.innerHTML = widokE2({
-        playlista: znajdzPlayliste(czesci[1]),
-        konto: kontoWSesji(),
-        sukces: pobierzSukces(),
-      });
+      rysujE2(element, adres, { sukces: pobierzSukces() });
       return;
     }
 
@@ -318,6 +352,38 @@ export async function narysuj(element, adres = '#logowanie') {
 
   // Zalogowany, ale adres nie wskazuje żadnego ekranu — idziemy na playlisty.
   await pokazPlaylisty(element);
+}
+
+/** Rysuje E2 dla adresu `#playlista/<id>` razem ze stanem odsłuchu. */
+function rysujE2(element, adres, { sukces = null } = {}) {
+  element.innerHTML = widokE2({
+    playlista: znajdzPlayliste(String(adres ?? '').split('/')[1]),
+    konto: kontoWSesji(),
+    sukces,
+    odsluch: stanOdsluchu(),
+    uprawnieniaOdsluchu: czyMaUprawnieniaOdsluchu(),
+  });
+}
+
+/**
+ * Odrysowuje ekran, na którym trwa odsłuch: E2, gdy jesteśmy na playliście,
+ * w każdym innym przypadku E4 (tak jak przed dopisaniem odsłuchu na E2).
+ */
+function rysujEkranOdsluchu(element) {
+  const trasa = biezacaTrasa();
+  if (trasa.startsWith('#playlista')) rysujE2(element, trasa);
+  else rysujE4(element, ekranZTrasy(trasa));
+}
+
+/** Długość utworu do paska, zanim odtwarzacz poda własną: z E4 albo z E2. */
+function dlugoscUtworu(adres) {
+  const wersja = stanE4.wersje.find((w) => w.adres === adres);
+  if (wersja) return wersja.czasMs ?? 0;
+  const trasa = biezacaTrasa();
+  if (!trasa.startsWith('#playlista')) return 0;
+  const playlista = znajdzPlayliste(trasa.split('/')[1]);
+  const pozycja = (playlista?.pozycje ?? []).find((p) => p.utwor?.adres === adres);
+  return pozycja?.utwor?.czasMs ?? 0;
 }
 
 /** Playlista ze stanu E1 po identyfikatorze z adresu; `null`, gdy jej nie ma. */
@@ -358,6 +424,7 @@ function rysujE1(element) {
     licznik: stanE1.licznik,
     wczytywanie: stanE1.wczytywanie,
     blad: stanE1.blad,
+    tylkoZNiedostepnymi: stanE1.tylkoZNiedostepnymi,
   });
 }
 
@@ -693,19 +760,22 @@ export async function odsluchajWersje(element, adresWersji) {
   // to zabezpieczenie na wypadek wywołania z klawiatury albo z adresu.
   if (!czyOdsluchMozliwy(kontoWSesji()) || !czyMaUprawnieniaOdsluchu()) return;
 
-  const wersja = stanE4.wersje.find((w) => w.adres === adresWersji);
+  // Na E2 zapamiętujemy playlistę: odsłuch gra, dopóki na niej jesteśmy.
+  const trasa = biezacaTrasa();
+  adresOdsluchuE2 = trasa.startsWith('#playlista') ? trasa : null;
+
   try {
     await odtworzWersje(adresWersji, {
       konto: kontoWSesji(),
       uprawnienia: true,
-      dlugoscMs: wersja?.czasMs ?? 0,
+      dlugoscMs: dlugoscUtworu(adresWersji),
     });
   } catch {
     // Komunikat dla wiersza trzyma moduł odtwarzacza (F07-KA5). Aplikacja nie
     // ponawia sama, a reszta E4 działa dalej.
   }
 
-  rysujE4(element, ekranZTrasy(biezacaTrasa()));
+  rysujEkranOdsluchu(element);
 }
 
 /**
@@ -722,7 +792,7 @@ export async function sterujOdsluchem(element, polecenie, wartosc = null) {
   } catch {
     // Błąd odtwarzacza ląduje w stanie wiersza (F07-KA5).
   }
-  rysujE4(element, ekranZTrasy(biezacaTrasa()));
+  rysujEkranOdsluchu(element);
 }
 
 /**
@@ -1232,11 +1302,10 @@ export async function start() {
   przywrocSesje();
 
   // Zdarzenia odtwarzacza spoza kliknięć (dźwięk ruszył, koniec utworu,
-  // pauza z innego urządzenia, błąd SDK) odrysowują E4.
+  // pauza z innego urządzenia, błąd SDK) odrysowują E4 albo E2.
   ustawSluchaczaOdsluchu(() => {
-    if ((window.location.hash || '').startsWith('#zamiennik')) {
-      rysujE4(element, ekranZTrasy(biezacaTrasa()));
-    }
+    const trasa = window.location.hash || '';
+    if (trasa.startsWith('#zamiennik') || trasa.startsWith('#playlista')) rysujEkranOdsluchu(element);
   });
   // Pozycja na pasku co pół sekundy (prototyp v5).
   setInterval(async () => {
@@ -1266,6 +1335,11 @@ export async function start() {
     // i odrysowujemy ekran, żeby „Zapisz” stał się aktywny.
     if (zdarzenie.target?.dataset?.akcja === 'wybierz-wersje') {
       wybierzWersje(element, zdarzenie.target.value);
+      return;
+    }
+    // Przełącznik „Tylko playlisty z niedostępnymi utworami” na E1 (karta F02).
+    if (zdarzenie.target?.dataset?.akcja === 'tylko-niedostepne') {
+      ustawFiltrE1(element, zdarzenie.target.checked);
       return;
     }
     if (zdarzenie.target?.dataset?.akcja === 'przewin-suwakiem') {

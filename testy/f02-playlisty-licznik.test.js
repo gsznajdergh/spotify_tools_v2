@@ -40,11 +40,13 @@ import {
 } from '../src/spotify/dostepnosc.js';
 import {
   widokE1,
+  czyPokazacPrzyFiltrze,
   iloscUtworow,
   liczbaNiedostepnych,
   liczbaUtworow,
   odmianaPlaylist,
 } from '../src/widoki/e1.js';
+import { FILTR_E1_DOMYSLNIE } from '../src/main.js';
 
 const TOKEN = 'atrapa-token-dostepu';
 
@@ -787,5 +789,110 @@ describe('F02-KA7 · liczba niedostępnych na kafelku (DEC-23)', () => {
     // Nastki idą z dopełniaczem, mimo końcówki 2–4.
     expect(liczbaNiedostepnych(12)).toBe('12 niedostępnych utworów');
     expect(liczbaNiedostepnych(22)).toBe('22 niedostępne utwory');
+  });
+});
+
+describe('F02-KA8 · przełącznik „Tylko playlisty z niedostępnymi utworami”', () => {
+  /** Ile kafelków z treścią (bez szkieletów) jest w HTML. */
+  function kafelkiPlaylist(html) {
+    return html.match(/data-playlista="[^"]*"/g) ?? [];
+  }
+
+  it('przełącznik stoi pod paskiem akcji, a nie obok „Odśwież”', async () => {
+    wlacz();
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+    const html = widokE1({ playlisty, licznik, tylkoZNiedostepnymi: true });
+
+    const pasek = html.match(/<div class="pasek-akcji">[\s\S]*?<\/div>/)?.[0] ?? '';
+    expect(pasek).toContain('data-akcja="niedostepne"');
+    expect(pasek).not.toContain('data-akcja="tylko-niedostepne"');
+    expect(html.indexOf('class="filtr-playlist"')).toBeGreaterThan(html.indexOf('data-akcja="odswiez"'));
+    expect(html.indexOf('class="filtr-playlist"')).toBeLessThan(html.indexOf('class="siatka-playlist"'));
+  });
+
+  it('przełącznik to pole z role="switch"', async () => {
+    wlacz();
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+    const html = widokE1({ playlisty, licznik, tylkoZNiedostepnymi: true });
+
+    expect(html).toContain('Tylko playlisty z niedostępnymi utworami');
+    expect(html).toMatch(/<input type="checkbox" role="switch"[^>]*data-akcja="tylko-niedostepne"[^>]*checked/);
+  });
+
+  it('włączony: zostają tylko playlisty z niedostępnymi, a kafelki nadal sumują się do licznika', async () => {
+    // W danych startowych każda playlista do edycji ma coś niedostępnego,
+    // więc jedną „naprawiamy”, żeby filtr miał co schować.
+    const dane = daneStartowe();
+    const naprawiona = dane.playlisty.find((p) => p._pozycje.some((x) => x.track?.is_playable === false));
+    for (const pozycja of naprawiona._pozycje) if (pozycja.track) pozycja.track.is_playable = true;
+    wlacz(dane);
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+    const html = widokE1({ playlisty, licznik, tylkoZNiedostepnymi: true });
+
+    const zNiedostepnymi = playlisty.filter((p) => niedostepnePozycje(p).length > 0);
+    const bez = playlisty.filter((p) => niedostepnePozycje(p).length === 0);
+    expect(bez.length).toBeGreaterThan(0);
+    expect(kafelkiPlaylist(html)).toHaveLength(zNiedostepnymi.length);
+    for (const playlista of bez) expect(html).not.toContain(`data-playlista="${playlista.id}"`);
+
+    const suma = zNiedostepnymi.reduce((ile, p) => ile + niedostepnePozycje(p).length, 0);
+    expect(suma).toBe(licznik);
+  });
+
+  it('wyłączony: siatka pokazuje wszystkie playlisty, a przełącznik nie jest zaznaczony', async () => {
+    wlacz();
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+    const html = widokE1({ playlisty, licznik, tylkoZNiedostepnymi: false });
+
+    expect(kafelkiPlaylist(html)).toHaveLength(playlisty.length);
+    expect(html).not.toMatch(/data-akcja="tylko-niedostepne"[^>]*checked/);
+  });
+
+  it('włączony, ale nic nie jest niedostępne: osobny komunikat, nie „Nie masz jeszcze playlist.”', async () => {
+    const dane = daneStartowe();
+    for (const playlista of dane.playlisty) {
+      for (const pozycja of playlista._pozycje) {
+        if (pozycja.track) pozycja.track.is_playable = true;
+      }
+    }
+    wlacz(dane);
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+    const html = widokE1({ playlisty, licznik, tylkoZNiedostepnymi: true });
+
+    expect(html).toContain('Żadna playlista nie ma niedostępnych utworów.');
+    expect(html).not.toContain('Nie masz jeszcze playlist.');
+    // Przełącznik zostaje, żeby dało się wrócić do wszystkich playlist.
+    expect(html).toContain('data-akcja="tylko-niedostepne"');
+  });
+
+  it('konto bez playlist: bez przełącznika, zostaje stan pusty z F02-KA3', () => {
+    const html = widokE1({ playlisty: [], tylkoZNiedostepnymi: true });
+    expect(html).toContain('Nie masz jeszcze playlist.');
+    expect(html).not.toContain('data-akcja="tylko-niedostepne"');
+  });
+
+  it('playlisty jeszcze niesprawdzone albo nieodczytane nie znikają — nie wiemy, ile mają niedostępnych', () => {
+    const czeka = { id: 'pl-a', nazwa: 'A', mozliwaEdycja: true, wczytana: false, pozycje: [] };
+    const pominieta = {
+      id: 'pl-b', nazwa: 'B', mozliwaEdycja: true, wczytana: true, pominieta: true, pozycje: [],
+    };
+    const czysta = { id: 'pl-c', nazwa: 'C', mozliwaEdycja: true, wczytana: true, pozycje: [] };
+    expect(czyPokazacPrzyFiltrze(czeka)).toBe(true);
+    expect(czyPokazacPrzyFiltrze(pominieta)).toBe(true);
+    expect(czyPokazacPrzyFiltrze(czysta)).toBe(false);
+
+    const html = widokE1({ playlisty: [pominieta, czysta], tylkoZNiedostepnymi: true });
+    expect(html).toContain('data-playlista="pl-b"');
+    expect(html).not.toContain('data-playlista="pl-c"');
+  });
+
+  it('na żywym ekranie przełącznik startuje zaznaczony', () => {
+    expect(FILTR_E1_DOMYSLNIE).toBe(true);
+  });
+
+  it('bez podanej opcji widok pokazuje wszystko — domyślne zaznaczenie trzyma stan E1 w main.js', async () => {
+    wlacz();
+    const { playlisty, licznik } = await wczytajWszystko({ odczekaj });
+    expect(kafelkiPlaylist(widokE1({ playlisty, licznik }))).toHaveLength(playlisty.length);
   });
 });

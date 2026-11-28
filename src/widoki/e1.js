@@ -28,6 +28,13 @@
  * nazwy playlist i liczby utworów — więc logo należy się także tutaj
  * (F03-KA8 w brzmieniu z 25.11.2026).
  *
+ * Przełącznik „Tylko playlisty z niedostępnymi utworami” (dopisany 28.11.2026
+ * na prośbę właściciela, karta F02 punkt 5) zawęża siatkę do playlist —
+ * i Polubionych — z co najmniej jednym niedostępnym utworem. Widok sam z siebie
+ * pokazuje wszystko (`tylkoZNiedostepnymi = false`), żeby wywołania bez tej
+ * opcji, w tym istniejące testy, widziały pełną siatkę; domyślne zaznaczenie
+ * na żywym ekranie ustawia stan E1 w `src/main.js`.
+ *
  * Widok zwraca HTML jako tekst i nie dotyka DOM — dzięki temu testy nie
  * potrzebują przeglądarki, a ekran rysuje się w jednym miejscu (main.js).
  */
@@ -47,6 +54,8 @@ const SKELETONY_NA_START = 3;
  * @param {{sprawdzone: number, wszystkie: number}|null} opcje.wczytywanie —
  *   stan wczytywania; `null`, gdy wczytywanie się skończyło
  * @param {{komunikat: string, ponowienie: boolean}|null} opcje.blad
+ * @param {boolean} opcje.tylkoZNiedostepnymi — stan przełącznika: `true`
+ *   pokazuje tylko playlisty z niedostępnymi utworami
  */
 export function widokE1({
   playlisty = [],
@@ -54,17 +63,22 @@ export function widokE1({
   licznik = 0,
   wczytywanie = null,
   blad = null,
+  tylkoZNiedostepnymi = false,
 } = {}) {
   const trwa = wczytywanie !== null;
+  // Przełącznik ma sens dopiero, gdy jest co filtrować: na pustym koncie
+  // zostaje sam komunikat „Nie masz jeszcze playlist.” (F02-KA3).
+  const zPrzelacznikiem = trwa || playlisty.length > 0;
 
   return `
     ${naglowekKonta(konto)}
     ${sciezka([{ nazwa: 'Playlisty' }])}
     <h1 class="tytul-strony">Playlisty</h1>
     ${pasekAkcji(licznik, trwa)}
+    ${zPrzelacznikiem ? przelacznik(tylkoZNiedostepnymi) : ''}
     ${blad ? komunikatBledu(blad) : ''}
     ${trwa ? postepWczytywania(wczytywanie) : ''}
-    ${zawartosc(playlisty, trwa)}
+    ${zawartosc(playlisty, trwa, tylkoZNiedostepnymi)}
     ${stopka({ logo: true })}
   `;
 }
@@ -88,6 +102,43 @@ function pasekAkcji(licznik, trwa) {
         Odśwież
       </button>
     </div>`;
+}
+
+/**
+ * Przełącznik „Tylko playlisty z niedostępnymi utworami” (karta F02 punkt 5).
+ * Stoi w osobnym wierszu pod paskiem akcji, czyli pod „Utwory niedostępne”,
+ * a nie obok „Odśwież” — uwaga właściciela z 28.11.2026.
+ *
+ * Zwykłe pole wyboru z `role="switch"`: przeglądarka sama obsługuje Spację,
+ * fokus i stan dla czytników ekranu, a wygląd przełącznika daje CSS.
+ * Kliknięcie w napis też przełącza, bo całość jest w `<label>`. Zaznaczony
+ * stan jest biały, nie zielony — zieleń na E1 należy tylko do „Utwory
+ * niedostępne” (design.md sekcja 2, DEC-21).
+ */
+function przelacznik(zaznaczony) {
+  return `
+    <div class="filtr-playlist">
+      <label class="przelacznik">
+        <input type="checkbox" role="switch" class="przelacznik__pole"
+               data-akcja="tylko-niedostepne" ${zaznaczony ? 'checked' : ''}>
+        <span class="przelacznik__tor" aria-hidden="true"></span>
+        <span class="przelacznik__napis">Tylko playlisty z niedostępnymi utworami</span>
+      </label>
+    </div>`;
+}
+
+/**
+ * Czy kafelek zostaje w siatce przy włączonym filtrze.
+ *
+ * Playlistę bez niedostępnych utworów chowamy. Playlistę, której jeszcze nie
+ * sprawdziliśmy (skeleton w trakcie wczytywania) albo której nie udało się
+ * odczytać, zostawiamy: nie wiemy, ile ma niedostępnych, a karta każe nie
+ * udawać zera. Liczymy tą samą funkcją co licznik, więc widoczne kafelki
+ * nadal sumują się do licznika na pasku akcji.
+ */
+export function czyPokazacPrzyFiltrze(playlista) {
+  if (!playlista?.wczytana || playlista.pominieta) return true;
+  return niedostepnePozycje(playlista).length > 0;
 }
 
 /**
@@ -121,7 +172,7 @@ function komunikatBledu({ komunikat, ponowienie = false }) {
     </div>`;
 }
 
-function zawartosc(playlisty, trwa) {
+function zawartosc(playlisty, trwa, tylkoZNiedostepnymi = false) {
   if (playlisty.length === 0) {
     // Dopóki wczytywanie trwa, nie wiemy jeszcze, czy playlist nie ma —
     // pusty stan pokazujemy tylko po wczytaniu (F02-KA3).
@@ -132,7 +183,18 @@ function zawartosc(playlisty, trwa) {
       </div>`;
   }
 
-  const kafelki = playlisty
+  const widoczne = tylkoZNiedostepnymi ? playlisty.filter(czyPokazacPrzyFiltrze) : playlisty;
+  if (widoczne.length === 0) {
+    if (trwa) return siatka(Array.from({ length: SKELETONY_NA_START }, szkieletKafelka).join('\n'));
+    // Playlisty są, tylko żadna nie ma czego poprawić — inny komunikat niż
+    // przy pustym koncie, żeby nie sugerował, że playlisty zniknęły.
+    return `
+      <div class="stan-pusty">
+        <p class="stan-pusty__tresc">Żadna playlista nie ma niedostępnych utworów.</p>
+      </div>`;
+  }
+
+  const kafelki = widoczne
     .map((playlista) => (trwa && !playlista.wczytana ? szkieletKafelka() : kafelek(playlista)))
     .join('\n');
   return siatka(kafelki);

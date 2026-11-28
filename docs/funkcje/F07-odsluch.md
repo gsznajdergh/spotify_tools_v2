@@ -19,6 +19,8 @@ Użytkownik z kontem Premium słyszy każdą wersję przed wyborem, więc nie za
 8. Bez konta Premium: ▶ nieaktywne i informacja „Odsłuch w aplikacji wymaga konta Spotify Premium.”; reszta E4 działa (A14).
 9. Konto Premium, ale sesja bez uprawnień do odtwarzania (zalogowana przed tą kartą): ▶ nieaktywne i informacja „Aby odsłuchiwać wersje w aplikacji, zaloguj się ponownie — potrzebne jest uprawnienie do odtwarzania.” z przyciskiem „Zaloguj ponownie”.
 
+10. Odsłuch na E2 (dopisane 28.11.2026 na prośbę właściciela): na liście utworów playlisty każdy dostępny utwór ma ▶ w pierwszej kolumnie, działający dokładnie jak na E4 — ten sam przycisk, stan „Odtwarzanie…” / „Wstrzymano” w kolumnie akcji, ten sam pasek odtwarzacza i te same informacje o Premium i uprawnieniach (na E2 mowa o „utworach”, nie o „wersjach”). Niedostępny utwór, plik lokalny i odcinek podcastu nie mają ▶. Wyjście z playlisty — także „Zamień” — zatrzymuje odsłuch. Testy: `testy/f07-odsluch-e2.test.js`.
+
 ## Dane
 Czyta „konto Premium” z Konta Spotify (`GET /me`, pole `product`, `user-read-private`) i listę uprawnień przyznanych przy logowaniu (pole `scope` odpowiedzi tokenu, w pamięci karty przeglądarki). Odtwarzanie zleca wywołaniem `PUT /me/player/play?device_id=…` — zmienia ono tylko to, co gra, nie dane użytkownika (N1). Token oddaje wyłącznie SDK Spotify (N3). Prosi o `user-read-email`, bo SDK bez niego odrzuca token (plan D39f), ale e-maila nie odczytuje, nie wyświetla i nie zapisuje.
 
@@ -45,7 +47,7 @@ Czyta „konto Premium” z Konta Spotify (`GET /me`, pole `product`, `user-read
 Poziom P0. Karta dokłada trzy uprawnienia: `streaming` (odtwarzanie przez SDK), `user-modify-playback-state` (wymagane przez `PUT /me/player/play`) i `user-read-email` (wymagane przez SDK; e-mail nie jest odczytywany — plan D39f, decyzja właściciela 28.11.2026). Po ich dodaniu trzeba się raz wylogować i zalogować ponownie. Token trafia tylko do SDK Spotify (`sdk.scdn.co`, N3). Przyczyna błędu odsłuchu trafia do konsoli przeglądarki bez tokenu i danych konta. Testy na atrapie odtwarzacza; konto „Użytkownik B” do testu braku Premium.
 
 ## Poza zakresem tej karty
-Odsłuch na E2 i E3, regulacja głośności, link „Otwórz w Spotify” zamiast odsłuchu (odrzucony w DEC-7), sekcja „Wyszukaj inny utwór samodzielnie” z prototypu v5 (osobna funkcja, do zaplanowania).
+Odsłuch na E3 (odsłuch na E2 dopisany 28.11.2026, punkt 10), regulacja głośności, link „Otwórz w Spotify” zamiast odsłuchu (odrzucony w DEC-7), sekcja „Wyszukaj inny utwór samodzielnie” z prototypu v5 (osobna funkcja, do zaplanowania).
 
 ## Jak sprawdzić ręcznie
 1. W trybie atrapy jako Użytkownik A kliknij ▶ przy jednej wersji: zielone koło z pauzą, „Odtwarzanie…”, pasek na dole z czasem, który biegnie.
@@ -53,4 +55,5 @@ Odsłuch na E2 i E3, regulacja głośności, link „Otwórz w Spotify” zamias
 3. Na pasku: 10⟳ i ⟲10 przesuwają czas, przeciągnij suwak i puść, ■ zamyka pasek.
 4. Kliknij w wiersz jednej wersji, potem drugiej: zielona ramka i „✓ Wybrano” przechodzą na drugą.
 5. Jako Użytkownik B otwórz E4: ▶ nieaktywne, informacja o Premium, „Zapisz” działa po wyborze.
-6. Na prawdziwym koncie Premium: wyloguj się i zaloguj ponownie (nowe uprawnienia), odsłuchaj wersję — słychać cały utwór; sprawdź, czy milknie muzyka na telefonie (P3).
+6. Wejdź na dowolną playlistę (E2): przy dostępnych utworach jest ▶, przy niedostępnych nie ma. Kliknij ▶ — pasek na dole, „Odtwarzanie…” w wierszu; wróć na „Playlisty” — odsłuch milknie.
+7. Na prawdziwym koncie Premium: wyloguj się i zaloguj ponownie (nowe uprawnienia), odsłuchaj wersję — słychać cały utwór; sprawdź, czy milknie muzyka na telefonie (P3).
