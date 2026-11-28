@@ -209,14 +209,14 @@ Do 5 dostępnych utworów spełniających regułę z A1 i A3, wyliczonych przy w
 - brak zmian poza zakresem karty;
 - wnioski z sesji zgodne z kodem i bez danych osobowych.
 
-**Bramka prawdziwych danych** (zanim aplikacja zmieni pierwszą prawdziwą playlistę):
-- [ ] aplikacja w Spotify zarejestrowana przez właściciela; adresy powrotu po logowaniu ustawione tylko na własną domenę i adres lokalny;
-- [ ] uprawnienia, o które prosi aplikacja, zgodne z sekcją 7;
-- [ ] testy N1–N6 i N2a przechodzą na atrapie;
-- [ ] pierwsza zamiana na prawdziwym koncie wykonana na kopii jednej playlisty; wynik zgodny z N2 i N4;
-- [ ] warunki Spotify dla deweloperów i hostingu sprawdzone (tryb deweloperski, liczba użytkowników, przechowywanie danych);
-- [ ] przed udostępnieniem innym osobom (DEC-6): w aplikacji krótka informacja, jakie dane aplikacja odczytuje, że niczego nie przechowuje i że zmienia playlisty tylko po kliknięciu „Zapisz”; test N6 przechodzi;
-- [ ] lista osób z dostępem prowadzona tylko w panelu Spotify, poza repozytorium.
+**Bramka prawdziwych danych** (zanim aplikacja zmieni pierwszą prawdziwą playlistę) — **odhaczona 28.11.2026** za zgodą właściciela:
+- [x] aplikacja w Spotify zarejestrowana przez właściciela; adresy powrotu po logowaniu ustawione tylko na własną domenę i adres lokalny; — 28.11.2026, właściciel: w panelu tylko adres lokalny `127.0.0.1` i adres publiczny Railway;
+- [x] uprawnienia, o które prosi aplikacja, zgodne z sekcją 7; — 28.11.2026, sprawdzone w `src/spotify/logowanie.js` (10 uprawnień, w tym `user-read-email` wyłącznie dla odtwarzacza, plan D39f);
+- [x] testy N1–N6 i N2a przechodzą na atrapie; — 28.11.2026, `npm test` u właściciela;
+- [x] pierwsza zamiana na prawdziwym koncie wykonana na kopii jednej playlisty; wynik zgodny z N2 i N4; — 28.11.2026, właściciel (F06-KA6);
+- [x] warunki Spotify dla deweloperów i hostingu sprawdzone (tryb deweloperski, liczba użytkowników, przechowywanie danych); — 28.11.2026: Spotify wg planu 2.12; hosting Railway — logi HTTP z adresem IP i przeglądarką odwiedzających, bez parametrów adresu, 90 dni, w regionie US West, bez możliwości wyłączenia; właściciel akceptuje (plan D47f);
+- [x] przed udostępnieniem innym osobom (DEC-6): w aplikacji krótka informacja, jakie dane aplikacja odczytuje, że niczego nie przechowuje i że zmienia playlisty tylko po kliknięciu „Zapisz”; test N6 przechodzi; — 28.11.2026, karta F08 (F08-KA4);
+- [x] lista osób z dostępem prowadzona tylko w panelu Spotify, poza repozytorium. — 28.11.2026, w repozytorium brak adresów e-mail.
 
 ## 8. Założenia techniczne
 **Kierunek (potwierdzony, DEC-11):** frontend-first — aplikacja działa w przeglądarce, bez własnej bazy na serwerze, łączy się bezpośrednio ze Spotify i jest opublikowana jako strona statyczna (np. GitHub + Vercel na darmowych planach). Uzasadnienie: dane każdej osoby należą do niej i są już przechowywane w Spotify, a osoby nie współdzielą żadnych danych, więc własna baza nie jest potrzebna także przy kilku użytkownikach (DEC-6).

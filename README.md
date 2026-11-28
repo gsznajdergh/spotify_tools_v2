@@ -18,7 +18,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 | F03 | Playlista i lista utworów niedostępnych | MVP-1 | gotowa | atrybucja Spotify w stopce E2 i E3 |
 | F04 | Lista utworów niedostępnych | — | scalona z F03 (DEC-5) | — |
 | F05 | Wyszukiwanie zamienników | MVP-1 | gotowa | do sprawdzenia na prawdziwym koncie (punkt kontrolny: widać wersje, nic się nie zmienia) |
-| F06 | Zapis zamiany na playliście | MVP-1 | gotowa | Faza C 28.11.2026: PASS po trzech turach — `docs/weryfikacja/F06.md`; zamiana na prawdziwym koncie dopiero po bramce danych |
+| F06 | Zapis zamiany na playliście | MVP-1 | gotowa | Faza C 28.11.2026: PASS po trzech turach — `docs/weryfikacja/F06.md`; pierwsza zamiana na kopii playlisty na prawdziwym koncie 28.11.2026 (F06-KA6) — zgodna z N2 i N4 |
 | F07 | Odsłuch w aplikacji przed wyborem | MVP-2 | gotowa (druga wersja, wg prototypu v5) | do sprawdzenia na prawdziwym koncie Premium (F07-KA7: dźwięk, pauza, ±10 s, suwak, muzyka na innym urządzeniu); wymaga jednorazowego ponownego logowania |
 | F08 | Publikacja i dostęp dla kilku osób | MVP-2 | gotowa (hosting: Railway) | KA3 i KA4 testami; KA1 i KA5 sprawdzone pod publicznym adresem 28.11.2026; KA2 i KA6 (znajomi) po bramce prawdziwych danych |
 | F09 | Polubione utwory | MVP-2 | gotowa | pierwszy krok na prawdziwym koncie (kształt odpowiedzi `GET /me/tracks` i `/me/library`) i Faza C jeszcze przed nami; wymaga jednorazowego ponownego logowania |
@@ -55,7 +55,8 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 
 ## Bezpieczeństwo i dane
 - Poziom ochrony danych: P0 — aplikacja nie ma własnej bazy i niczego nie przechowuje; dane zostają w Spotify.
-- Bramka prawdziwych danych: jeszcze nie
+- Bramka prawdziwych danych: odhaczona 28.11.2026 (specyfikacja, sekcja 7). Pierwsza zamiana na kopii playlisty na prawdziwym koncie zgodna z N2 i N4.
+- Hosting (Railway) zapisuje w logach adres IP i przeglądarkę osób otwierających stronę — bez parametrów adresu, przez 90 dni, w USA; nie da się tego wyłączyć. Aplikacja nie wysyła tam tokenu ani danych konta.
 - Weryfikacja całego MVP: [uzupełnia: Faza C — docs/weryfikacja/MVP.md]
 
 ## Jak uruchomić lokalnie
