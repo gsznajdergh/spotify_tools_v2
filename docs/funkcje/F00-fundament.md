@@ -14,7 +14,7 @@ Właściciel ma projekt, który uruchamia się lokalnie na atrapie Spotify, z za
 3. Atrapa Spotify: udaje logowanie, odczyt playlist i Polubionych utworów, wyszukiwanie utworów, zapis zmian oraz błędy, których potrzebują kolejne karty (odmowa uprawnień, odmowa dostępu, „za dużo zapytań”, błąd zapisu, zmiana playlisty w międzyczasie, wygaśnięcie tokenu, brak połączenia). Testy mogą dopisywać do atrapy własne przypadki (np. utwór bez żadnej wersji w F05).
 4. Atrapa odtwarzacza dla F07: przyjmuje polecenia „odtwórz” i „zatrzymaj” i pozwala zasymulować błąd.
 5. Testy uruchamiane jednym poleceniem; w trybie testów każde wywołanie sieci poza atrapę jest blokowane.
-6. Style: zmienne z `design.md` (sekcja 10) przeniesione do stylów aplikacji, krój Inter, rozmiary tekstu według `design.md` sekcja 3. Własny odcień akcentu (DEC-18): agent proponuje 2–3 odcienie zieleni, wyraźnie inne niż w logo Spotify, z kontrastem czarnego tekstu co najmniej 4.5:1; właściciel wybiera jeden.
+6. Style: zmienne z `design.md` (sekcja 10) przeniesione do stylów aplikacji, krój Inter, rozmiary tekstu według `design.md` sekcja 3. Odcień akcentu (DEC-21, 28.11.2026): zielony z logo Spotify `#1ed760`, hover `#1db954`, czarny tekst na nim (kontrast 10,9:1 i 8,1:1 — wymóg to co najmniej 4.5:1). Zastępuje wymóg własnego odcienia z DEC-18 punkt 4 i wybrany na jego podstawie miętowy `#3fe0b0`. Odrębność aplikacji trzyma się na własnej nazwie i własnym logo (design.md, sekcja 11).
 7. README: sekcja „Jak uruchomić lokalnie”, w tym jak włączyć tryb atrapy.
 
 ## Dane
@@ -35,7 +35,7 @@ Dane startowe atrapy (DEC-19), wyłącznie fikcyjne:
 ## Przypadki brzegowe i błędy
 - Jeśli plan z Fazy A przewiduje element serwerowy, który widzi token albo dane konta: agent zatrzymuje się, bo poziom ochrony rośnie do P1 i specyfikacja wraca do właściciela (sekcja 7).
 - Jeśli `.claude/settings.json` już istnieje: blokady są dopisywane, istniejące ustawienia zostają.
-- Jeśli żaden z proponowanych odcieni akcentu nie spełnia warunku kontrastu: agent proponuje kolejne, nie obniża warunku.
+- Jeśli odcień akcentu ma się kiedyś zmienić: zmieniamy tylko `--color-accent` i `--color-accent-hover` w `src/style/zmienne.css` (reszta stylów korzysta ze zmiennych) i nie obniżamy warunku kontrastu czarnego tekstu 4.5:1.
 
 ## Ochrona danych
 Poziom P0. Tylko dane fikcyjne; nazwy kont „Użytkownik A/B/C”. Żadnych prawdziwych identyfikatorów, tokenów ani danych z konta właściciela w kodzie, testach i commitach.

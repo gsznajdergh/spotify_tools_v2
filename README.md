@@ -25,7 +25,7 @@ Właściciel konta Spotify → loguje się przez Spotify → widzi swoje playlis
 
 ## Zmiany względem specyfikacji
 - F00: krój Inter nie jest ładowany z zewnętrznego serwera z czcionkami, mimo że `design.md` go wymienia. Taki serwer widziałby adresy IP użytkowników, a `AGENTS.md` zabrania usług firm trzecich. Aplikacja używa Inter, jeśli jest w systemie, w przeciwnym razie zapasowego kroju bezszeryfowego; dołożenie Inter lokalnie opisuje sekcja „Jak uruchomić lokalnie”.
-- F00: odcień akcentu wybrany przez właściciela 25.11.2026 (DEC-18 punkt 4): miętowy `#3fe0b0`, hover `#2ec79a`.
+- F00: odcień akcentu zmieniony przez właściciela 28.11.2026 (DEC-21): zielony z logo Spotify `#1ed760`, hover `#1db954`. Zastępuje miętowy `#3fe0b0` wybrany 25.11.2026.
 - F01: nazwa konta, kraj i rodzaj konta nie są zapisywane w pamięci przeglądarki — zostają tylko w pamięci modułu i po odświeżeniu strony są czytane ponownie ze Spotify (`docs/plan.md`, D18). W pamięci karty jest wyłącznie token.
 - F01: ekran logowania w trybie atrapy ma dodatkowy wybór konta fikcyjnego (Użytkownik A / Użytkownik B). Bez niego nie da się ręcznie sprawdzić niezmiennika N6 opisanego w karcie F01 (`docs/plan.md`, D19). Poza trybem atrapy tego wyboru nie ma.
 - F02: na ekranie „Playlisty” widać tylko playlisty, które możesz poprawić: własne — prywatne i publiczne — oraz cudze współtworzone. Playlisty obserwowane, których nie możesz edytować, nie pokazują się wcale; specyfikacja (A2) przewidywała dla nich kafelek bez liczby utworów. Decyzja właściciela z 25.11.2026, `docs/plan.md` 2.16. Licznik się przez to nie zmienia — tych playlist i wcześniej nie liczył.

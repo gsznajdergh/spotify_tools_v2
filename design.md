@@ -5,8 +5,8 @@ source: spotify.com (web player, listopad 2026)
 changes: "1.1 · 23.11.2026 — zmiany dla Spotify tools zaakceptowane przez właściciela (DEC-18 w SPEC.md): kontrast niedostępnego utworu, rozmiary tekstu, nowe komponenty (sekcja 13), własny odcień akcentu"
 
 colors:
-  brand-green: "#1ed760"        # play/pause, aktywna nawigacja, główne CTA — ZMIANA 23.11.2026: w F00 zastąpić własnym odcieniem zieleni, innym niż w logo Spotify (sekcja 11); czarny tekst na nim co najmniej 4.5:1
-  brand-green-hover: "#1db954"  # hover zielonych CTA, rzadkie obramowania — ZMIANA 23.11.2026: dobrać w F00 razem z brand-green
+  brand-green: "#1ed760"        # play/pause, aktywna nawigacja, główne CTA — ZMIANA 28.11.2026 (DEC-21): Spotify tools używa tego odcienia wprost; wymóg własnego odcienia z 23.11.2026 wycofany
+  brand-green-hover: "#1db954"  # hover zielonych CTA, rzadkie obramowania — ZMIANA 28.11.2026 (DEC-21): używany wprost w Spotify tools
   on-green: "#000000"           # tekst i ikony na zielonym
   bg-base: "#121212"            # tło strony, sidebar, pasek odtwarzacza
   bg-black: "#000000"           # tło za panelami (szczeliny między kartami layoutu)
@@ -111,8 +111,8 @@ Interfejs Spotify jest **dark-first**: prawie czarne tło, na którym kolor dost
 
 | Rola | Token | Hex | Użycie |
 |---|---|---|---|
-| Akcent | `brand-green` | `#1ed760` → własny odcień w F00 | Główne CTA, play, aktywny stan, postęp odtwarzania przy hover |
-| Akcent hover | `brand-green-hover` | `#1db954` → własny odcień w F00 | Hover zielonych przycisków |
+| Akcent | `brand-green` | `#1ed760` | Główne CTA, play, aktywny stan, postęp odtwarzania przy hover |
+| Akcent hover | `brand-green-hover` | `#1db954` | Hover zielonych przycisków |
 | Tło | `bg-base` | `#121212` | Strona, panele |
 | Tło zewnętrzne | `bg-black` | `#000000` | Przestrzeń między panelami layoutu |
 | Powierzchnia 1 | `surface-dark` | `#181818` | Karty, dialogi |
@@ -126,7 +126,7 @@ Interfejs Spotify jest **dark-first**: prawie czarne tło, na którym kolor dost
 
 **Kontrast:** biały na `#121212` ≈ 18:1, `#b3b3b3` na `#121212` ≈ 9:1, `#f3727f` na `#121212` ≈ 6.7:1, `#ffa42b` ≈ 9.5:1, `#539df5` ≈ 6.7:1 — wszystkie spełniają WCAG AA. Czarny na `#1ed760` ≈ 12:1; **nie** stawiamy białego tekstu na zielonym.
 
-**Akcent w Spotify tools (zmiana 23.11.2026):** zgodnie z sekcją 11 aplikacja nie używa odcieni z logo Spotify (`#1ed760`, `#1db954`). Własny odcień zieleni wybiera się w F00 i wpisuje w zmienne `--color-accent` i `--color-accent-hover`. Warunki: wyraźnie inny niż w logo, czarny tekst na nim co najmniej 4.5:1, nadal tylko dla jednego głównego działania na ekranie.
+**Akcent w Spotify tools (zmiana 28.11.2026, DEC-21):** aplikacja używa zieleni z logo Spotify — `--color-accent: #1ed760`, `--color-accent-hover: #1db954` (`src/style/zmienne.css`). Czarny tekst na nich ma kontrast 10,9:1 i 8,1:1, nadal tylko dla jednego głównego działania na ekranie. Zastępuje wymóg własnego odcienia z 23.11.2026 i wybrany wtedy miętowy `#3fe0b0`; odrębność od Spotify trzyma się na własnej nazwie i własnym logo (sekcja 11).
 
 **Gradient nagłówka:** strony playlist/albumów mają u góry gradient z dominującego koloru okładki do `bg-base`:
 ```css
@@ -259,8 +259,8 @@ Cele dotykowe min. 44×44px.
 ## 10. Zmienne CSS (gotowe do wklejenia)
 ```css
 :root {
-  --color-accent: #1ed760;        /* ZMIANA 23.11.2026: w F00 własny odcień, inny niż w logo Spotify */
-  --color-accent-hover: #1db954;  /* ZMIANA 23.11.2026: dobrać w F00 razem z --color-accent */
+  --color-accent: #1ed760;        /* DEC-21, 28.11.2026: zieleń z logo Spotify, używana wprost */
+  --color-accent-hover: #1db954;  /* DEC-21, 28.11.2026: hover akcentu */
   --color-on-accent: #000;
   --color-bg: #121212;
   --color-bg-outer: #000;
@@ -294,7 +294,7 @@ Cele dotykowe min. 44×44px.
 ```
 
 ## 11. Uwagi prawne i dla aplikacji zewnętrznych
-- Logo, nazwa „Spotify”, kroje SpotifyMix/Circular i ikony marki są zastrzeżone. Aplikacja korzystająca z Web API **nie może udawać** oficjalnego produktu Spotify — używaj własnej nazwy i logo, a zielonego akcentu najlepiej nie w identycznym odcieniu jak logo (np. przesunięcie do `#1fdf64` / innego akcentu) albo trzymaj go tylko dla akcji.
+- Logo, nazwa „Spotify”, kroje SpotifyMix/Circular i ikony marki są zastrzeżone. Aplikacja korzystająca z Web API **nie może udawać** oficjalnego produktu Spotify — używaj własnej nazwy i logo, a zielonego akcentu najlepiej nie w identycznym odcieniu jak logo (np. przesunięcie do `#1fdf64` / innego akcentu) albo trzymaj go tylko dla akcji. **Spotify tools (DEC-21, 28.11.2026):** właściciel wybrał odcień identyczny z logo (`#1ed760`), więc warunek „nie udawać produktu Spotify” spełniamy wyłącznie własną nazwą i własnym logo oraz użyciem zieleni tylko dla działań — do sprawdzenia przy publikacji (F08).
 - Jeśli wyświetlasz treści ze Spotify (okładki, metadane), stosuj się do [Spotify Developer Design Guidelines](https://developer.spotify.com/documentation/design): atrybucja logo Spotify przy treściach, okładki bez przycinania i nakładek, link „Otwórz w Spotify”.
 
 ## 12. Znane luki
